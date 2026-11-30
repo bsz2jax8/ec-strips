@@ -2,5 +2,3 @@ build/
 .gradle/
 *.iml
 local.properties
-plugin/sdk/EuroScopePlugIn.h
-plugin/sdk/EuroScopePlugInDll.lib
