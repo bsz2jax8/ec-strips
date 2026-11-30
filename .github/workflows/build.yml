@@ -44,16 +44,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      # The EuroScope SDK files belong to EuroScope, so they are not in the repository.
-      # Secret ES_SDK holds them as base64 of a .tar.xz (EuroScopePlugIn.h + EuroScopePlugInDll.lib).
-      - name: EuroScope SDK from secret
-        shell: bash
-        env:
-          ES_SDK: ${{ secrets.ES_SDK }}
-        run: |
-          if [ -n "$ES_SDK" ] && [ ! -f plugin/sdk/EuroScopePlugInDll.lib ]; then
-            python -c "import base64, io, os, tarfile; tarfile.open(fileobj=io.BytesIO(base64.b64decode(os.environ['ES_SDK'])), mode='r:xz').extractall('plugin/sdk')"
-          fi
       - name: Check for EuroScope SDK files
         id: sdk
         shell: bash
