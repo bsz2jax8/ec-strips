@@ -48,12 +48,16 @@ jobs:
       # Secret ES_SDK holds them as base64 of a .tar.xz (EuroScopePlugIn.h + EuroScopePlugInDll.lib).
       - name: EuroScope SDK from secret
         shell: bash
-        env:
-          ES_SDK: ${{ secrets.ES_SDK }}
+        # Written to a file, not passed as an environment variable: Windows cuts
+        # environment variables at 32767 characters and the secret is longer.
         run: |
-          if [ -n "$ES_SDK" ] && [ ! -f plugin/sdk/EuroScopePlugInDll.lib ]; then
-            python -c "import base64, io, os, tarfile; tarfile.open(fileobj=io.BytesIO(base64.b64decode(os.environ['ES_SDK'])), mode='r:xz').extractall('plugin/sdk')"
+          cat > es_sdk.b64 <<'ES_SDK_END'
+          ${{ secrets.ES_SDK }}
+          ES_SDK_END
+          if [ -s es_sdk.b64 ] && [ "$(wc -c < es_sdk.b64)" -gt 10 ] && [ ! -f plugin/sdk/EuroScopePlugInDll.lib ]; then
+            python -c "import base64, io, sys, tarfile; tarfile.open(fileobj=io.BytesIO(base64.b64decode(''.join(open(sys.argv[1]).read().split()))), mode='r:xz').extractall('plugin/sdk')" es_sdk.b64
           fi
+          rm -f es_sdk.b64
       - name: Check for EuroScope SDK files
         id: sdk
         shell: bash
