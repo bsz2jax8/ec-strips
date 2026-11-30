@@ -1,0 +1,1055 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>EC Strip Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: a console screen of tall strip bays side by side, like the EC 2000 photo.
+   Single deliberate look (the real system is a dark-blue console), so no theme switch. */
+:root {
+  color-scheme: dark;
+  --console: #1b2140;      /* screen surround */
+  --bay: #9fabbd;          /* bay background */
+  --bay-head: #c9d1dc;     /* bay header bar */
+  --strip: #c3ccd9;        /* strip body */
+  --strip-line: #6e7c92;   /* strip rules */
+  --ink: #101521;          /* strip text */
+  --dep: #f2a25c;          /* departure callsign box (orange) */
+  --arr: #5fc3e4;          /* arrival callsign box (cyan) */
+  --over: #eef1f6;         /* overflight callsign box (white) */
+  --note: #f4d64a;         /* scratchpad tag */
+  --sel: #ffffff;
+  --muted: #3d475a;
+  --ui: #e7ebf2;
+  --row: 27px;             /* height of one box in the right column and of the CLR/STS/NOTE band */
+  --font: "IBM Plex Sans Condensed", "Arial Narrow", Arial, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+}
+html, body { height: 100%; }
+body {
+  background: var(--console); color: var(--ui); font-family: var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px;
+  box-sizing: border-box;
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 10px; }
+header h1 { font-size: 1.05rem; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+header p { margin: 0; font-size: .85rem; color: #aab3c8; }
+.topbar { display: flex; align-items: baseline; gap: 10px; background: #10142b; border: 1px solid #2c3560; padding: 6px 12px; margin-bottom: 10px; flex-wrap: wrap; }
+.clock { background: none; border: 0; padding: 0; cursor: pointer; font: 600 1.6rem var(--mono); color: var(--ui); letter-spacing: .04em; display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.clock .hist-n { font: 700 .6rem var(--font); letter-spacing: .08em; color: #10142b; background: #aab3c8; padding: 1px 5px; margin-left: 6px; align-self: center; }
+.wx { flex: 1 0 auto; white-space: nowrap; display: flex; align-items: baseline; gap: 8px; background: none; border: 0; padding: 0; cursor: pointer; color: var(--ui); font-family: var(--mono); }
+.wx .l { font: .65rem var(--font); letter-spacing: .08em; color: #aab3c8; margin-left: 6px; }
+.wx .v { font: 700 1.1rem var(--mono); }
+.wx .atis { color: var(--dep); }
+.wx .arw { font: 700 1.5rem var(--mono); color: var(--ui); margin-left: 2px; line-height: 1; }
+
+.disc { font: 700 .62rem var(--font); letter-spacing: .08em; color: #aab3c8; background: transparent; border: 1px solid #3a4475; padding: 3px 6px; cursor: pointer; }
+.bay-head { cursor: pointer; }
+.bay-head .sort { font-weight: 600; font-size: .62rem; color: #5b6478; margin-left: 8px; letter-spacing: .04em; }
+.wx .sl { font: 1.1rem var(--mono); color: #aab3c8; }
+.history { width: min(820px, 100%); }
+.history .hist-list { display: grid; gap: 6px; margin-top: 6px; }
+.history .hist-item { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.history .hist-item .strip { pointer-events: none; }
+.history .hist-side { display: grid; gap: 4px; justify-items: stretch; font: 600 .72rem var(--mono); text-align: center; }
+.history .empty { color: var(--muted); font-size: .85rem; padding: 12px 0; }
+.wxpanel .full { font: 600 1rem var(--mono); line-height: 1.45; }
+.clock small { font-size: .7rem; color: #aab3c8; }
+.metar { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-family: var(--mono); color: var(--ui); font-size: .9rem; }
+.metar #metar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.metar-lbl, .metar-age { font-family: var(--font); font-size: .65rem; letter-spacing: .08em; color: #aab3c8; white-space: nowrap; }
+.wtcs { display: flex; gap: 6px; align-self: center; }
+.wtc { display: flex; align-items: baseline; gap: 6px; background: #1b2142; color: var(--ui); border: 1px solid #3a4475; min-width: 0; min-height: 36px; padding: 4px 4px; flex-shrink: 1; cursor: pointer; font: inherit; }
+.wtc .wl { font-size: .6rem; letter-spacing: .08em; color: #aab3c8; }
+.wtc .t { font: 700 1.1rem var(--mono); font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: center; }
+.wtc.run { border-color: var(--dep); }
+.wtc.run .t { color: var(--dep); }
+.wtc.go { background: #3fae5a; border-color: #3fae5a; animation: blink 1s steps(2) infinite; }
+.wtc.go .t, .wtc.go .wl { color: #0b1a10; }
+@keyframes blink { 50% { background: #2a7d3f; } }
+@media (prefers-reduced-motion: reduce) { .wtc.go { animation: none; } }
+.wtc-pop { position: fixed; z-index: 30; background: var(--bay-head); color: var(--ink); border: 2px solid var(--ink); padding: 6px; display: flex; gap: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.wtc-pop[hidden] { display: none; }
+.wtc-pop .reset { background: #e9b4b4; }
+.wtc-pop button[hidden] { display: none; }
+.wtc-pop button { min-width: 84px; min-height: 44px; font: 700 1rem var(--mono); }
+.conn { font-size: .75rem; font-weight: 700; letter-spacing: .08em; color: #aab3c8; }
+.mid-top { display: flex; flex-direction: column; gap: 2px; padding: 2px 4px; flex: 1; min-width: 0; }
+/* Bottom band split into boxes, drawn like the CFL / SSR / RWY column */
+.ops { display: grid; grid-template-columns: 40px 78px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border-top: 1px solid var(--strip-line); box-sizing: border-box; height: calc(var(--row) + 1px); }
+.ops .cell { display: flex; flex-direction: column; align-items: center; padding: 1px 3px; box-sizing: border-box; height: 100%; overflow: hidden; min-width: 0; border-left: 1px solid var(--strip-line); }
+.ops .cell:first-child { border-left: 0; }
+.ops .val { font: 600 .74rem var(--mono); line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ops .clr .val { font-size: .9rem; line-height: 1; }
+.ops .clr.on { background: #8fd18b; }
+.ops .note-cell { align-items: flex-start; }
+.ops .note-cell .val { font-family: var(--font); }
+.ops .note-cell.land { background: var(--note); }   /* same yellow as the SSR mismatch */
+.panel .land-btn { background: var(--note); font-weight: 700; }
+.strip .edit.cell:hover, .strip .edit.cell:focus-visible { outline: 1px solid var(--ink); outline-offset: -1px; }
+.sid-left { font-family: var(--mono); font-weight: 700; font-size: .72rem; }
+.tag-example { font-family: var(--mono); font-size: .7rem; background: var(--note); color: var(--ink); padding: 1px 6px; }
+
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.board.two { grid-template-columns: repeat(2, minmax(0, 1fr)) 34px; }
+.board.two.oth-open { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* OTHERS bay closed: a narrow bar at the right edge, tap it to open the bay */
+.oth-bar { align-self: stretch; min-height: 300px; background: var(--bay-head); color: var(--ink); border: 1px solid #5d6a80; cursor: pointer;
+  font: 700 .72rem var(--font); letter-spacing: .12em; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 8px 0; }
+.oth-bar .count { font-family: var(--mono); letter-spacing: 0; background: #fff; padding: 2px 0; }
+.oth-bar:hover, .oth-bar:focus-visible { background: #fff; }
+.bay-head .hide-lbl { font-weight: 600; font-size: .62rem; color: #5b6478; margin-left: 8px; letter-spacing: .04em; }
+@media (max-width: 640px) { .board, .board.two, .board.two.oth-open { grid-template-columns: minmax(0, 1fr); } .oth-bar { writing-mode: horizontal-tb; min-height: 0; padding: 6px 8px; } }
+
+.bay { background: var(--bay); border: 1px solid #5d6a80; min-height: 300px; display: flex; flex-direction: column; }
+.bay-head {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bay-head); color: var(--ink); font-size: .72rem; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; padding: 3px 6px; border-bottom: 1px solid #5d6a80;
+}
+.bay-head .count { font-family: var(--mono); font-weight: 600; }
+.bay-body { display: flex; flex-direction: column; gap: 2px; padding: 3px; flex: 1; }
+.bay.drop .bay-body { outline: 2px dashed var(--sel); outline-offset: -4px; }
+
+.strip {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) 46px;
+  background: var(--strip); color: var(--ink); border: 1px solid var(--strip-line);
+  font-size: .74rem; line-height: 1.15; cursor: grab; user-select: none; touch-action: none;
+  border-left: 5px solid var(--kind);
+}
+.strip.dep { --kind: var(--dep); }
+.strip.arr { --kind: var(--arr); }
+.strip.over { --kind: var(--over); }
+.strip.released { filter: grayscale(1) opacity(.6); }   /* released: grey at the bottom of the bay for 2 minutes */
+.strip .rel-left { font: 700 .62rem var(--mono); letter-spacing: .06em; color: var(--ink); background: #aab3c8; padding: 0 4px; margin-left: 6px; }
+/* ---- V2 design: one row per flight, whole strip coloured by state ---- */
+.strip.v2 {
+  display: grid; grid-template-columns: 28px 72px minmax(0, 1fr) 70px 60px;
+  border: 1px solid #222; border-left: 1px solid #222; font-family: var(--mono); font-size: .72rem; line-height: 1.2;
+  background: var(--v2bg); --v2bg: #f2b3c9;          /* concerned, not assumed: pink */
+}
+.strip.v2.arr { grid-template-columns: 28px 50px minmax(0, 1fr) 70px 60px; }   /* arrivals: no CFL, ETA box back to 50 px; ETA is live from EuroScope */
+.strip.v2.over { grid-template-columns: 28px 72px minmax(0, 1fr) 60px; }   /* OTHERS: no SID / runway segment */
+.strip.v2.mine { --v2bg: #f4f5f7; }             /* assumed */
+.strip.v2.selected { --v2bg: #5dc26a; }    /* selected (assumed or not) */
+.strip.v2.released { --v2bg: #5fb6e8; filter: none; }  /* released */
+.strip.v2 > div { border-right: 1px solid #555; padding: 2px 3px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.strip.v2 > div:last-child { border-right: 0; }
+.strip.v2 .grip { padding: 0 !important; position: relative; cursor: pointer; }
+.strip.v2.indent { margin-left: 18px; width: calc(100% - 18px); box-sizing: border-box; }   /* indented = clearance delivered (CLR), tap the triangle */
+.strip.v2 .grip::before { content: ""; position: absolute; inset: 0; background: #111; }
+.strip.v2 .grip.up::before { clip-path: polygon(50% 0, 100% 100%, 0 100%); }     /* departure */
+.strip.v2 .grip.down::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }     /* arrival */
+.strip.v2 .grip.side::before { clip-path: polygon(50% 0, 81.25% 50%, 50% 100%, 18.75% 50%); }     /* overflight: diamond (up and down) */
+.strip.v2 { --r1: 19px; --r2: 13px; --r3: 18px; }   /* three text rows shared by the time box, the middle and the SID/RWY box, like the real strip */
+.strip.v2 > div.tc2, .strip.v2 > div.mid3, .strip.v2 > div.rc3 { display: grid; grid-template-rows: var(--r1) var(--r2) var(--r3); align-items: end; line-height: 1.15; }
+.strip.v2 > div.tc2 { grid-template-columns: auto 1fr; column-gap: 4px; }
+.strip.v2 .tc2 .t-lbl { grid-area: 1 / 1; }
+.strip.v2 .tc2 .tm2 { grid-area: 2 / 1; }
+.strip.v2 .tc2 .et2 { grid-area: 3 / 1; align-self: end; }
+.strip.v2 .tc2 .cfl2 { grid-area: 3 / 2; justify-self: end; font: 700 1.05rem var(--mono); line-height: 1; }   /* same look as the RWY */
+.strip.v2 .tc2 .cfl2.unset { font-size: .72rem; font-weight: 400; color: #555; line-height: 1.15; }
+.strip.v2 > div.mid3 { grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; column-gap: 4px; padding: 2px 6px; }
+.strip.v2 .mid3 > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.strip.v2 .mid3 .cs { grid-area: 1 / 1 / 2 / 4; font: 800 1.12rem var(--mono); letter-spacing: .02em; -webkit-text-stroke: .4px currentColor; background: none; padding: 0; line-height: 1; flex: none; }
+.strip.v2 .mid3 .fr3 { grid-area: 1 / 4; }
+.strip.v2 .mid3 .ho3 { grid-area: 2 / 1 / 3 / 3; justify-self: start; }
+.strip.v2 .mid3 .ssr3 { grid-area: 2 / 3; }
+.strip.v2 .mid3 .rfl3 { grid-area: 2 / 4; }
+.strip.v2 .mid3 .c1 { grid-area: 3 / 1; } .strip.v2 .mid3 .c2 { grid-area: 3 / 2; } .strip.v2 .mid3 .c3 { grid-area: 3 / 3; } .strip.v2 .mid3 .c4 { grid-area: 3 / 4; }
+.strip.v2 > div.rc3 { justify-items: center; grid-template-columns: minmax(0, 1fr); }
+.strip.v2 .rc3 > * { align-self: end !important; text-align: center; }
+/* Row 1 (EOBT, callsign, flight rules, SID) sits right under the top border, like NOTE */
+.strip.v2 .tc2 .t-lbl, .strip.v2 .mid3 .cs, .strip.v2 .mid3 .fr3, .strip.v2 .rc3 > .proc2 { align-self: start !important; }
+.strip.v2 > div.tc2, .strip.v2 > div.mid3, .strip.v2 > div.rc3 { padding-top: 1px; }
+.strip.v2 .box2.note3:not(.full) { margin-top: -2px; }   /* NOTE text level with EOBT, callsign and SID */
+.strip.v2 .rc3 .proc2 { grid-area: 1 / 1; max-width: 100%; }
+.strip.v2 .rc3 .stand3 { grid-area: 2 / 1; font-weight: 400; }
+.strip.v2 > div.nc3 { display: grid; grid-template-rows: var(--r1) var(--r2) var(--r3); grid-template-columns: minmax(0, 1fr); align-items: end; justify-items: center; line-height: 1.15; padding-top: 1px; }   /* arrivals: stand in the middle, note at the bottom */
+.strip.v2 .nc3 .stand4 { grid-area: 2 / 1; font-weight: 400; }
+.strip.v2 .nc3 .stand4.unset { font-weight: 400; color: #555; }
+.strip.v2 .nc3 .note4 { grid-area: 3 / 1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 1.1em; min-width: 3em; text-align: center; }
+.strip.v2 .nc3 .note4.land { background: #f4d64a; }
+.strip.v2 .rc3 .stand3.unset { font-weight: 400; color: #555; }
+.strip.v2 .rc3 .rwy2 { grid-area: 3 / 1; line-height: 1; }
+.strip.v2 .t-lbl { font-size: inherit; }   /* ETD / ETA / EST: same as the times below */
+.strip.v2 .et2 { background: #f4d64a; padding: 0 2px; align-self: flex-start; font-weight: 700; }
+.strip.v2 .et2.empty { background: none; color: #555; }
+.strip.v2 .et2 { min-height: 1.2em; }   /* empty ET keeps its space, so the times above do not move */
+.strip.v2 .cs2 { display: flex; justify-content: space-between; gap: 6px; }
+.strip.v2 .cs2 .cs { font: 800 1.12rem var(--mono); letter-spacing: .02em; -webkit-text-stroke: .4px currentColor; background: none; padding: 0; text-align: left; }
+.strip.v2 .mid2 { display: flex; gap: 10px; justify-content: center; }
+.strip.v2 .warn2 { background: #f4d64a; padding: 0 2px; }
+.strip.v2 .low2 { display: flex; gap: 8px; white-space: nowrap; overflow: hidden; }
+.strip.v2 .proc2 { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip.v2 .fap2 { font-weight: 700; align-self: center; }
+.strip.v2 .proc2 { align-self: stretch; text-align: center; }
+.strip.v2 .rwy2 { font: 700 1.05rem var(--mono); align-self: center; }
+.strip.v2 .box2 { text-align: center; font-size: inherit; font-weight: 400; padding: 1px 0; }   /* STS and NOTE: same as the times */
+.strip.v2 .box2.sts.set { background: #f4d64a; }
+.strip.v2 .box2.note3 { min-height: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip.v2 .box2.note3.land { background: #f4d64a; }
+.strip.v2 .box2.note3.full { flex: 1; display: flex; align-items: center; justify-content: center; white-space: normal; overflow-wrap: anywhere; }   /* arrivals/overflights: no STS, NOTE takes the column */
+.strip.v2 .note2 { font-size: .6rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip.v2 .note2.land { background: #f4d64a; }
+.strip.v2 .ho2 { font-size: .58rem; font-weight: 700; }
+.strip.v2 .cs2 .cs { flex: none; }
+.strip.v2 .hocs { align-self: center; margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.design-sw { display: inline-flex; gap: 4px; margin-left: 10px; vertical-align: middle; }
+.design-sw button { font: 700 .72rem var(--mono); padding: 3px 10px; border: 1px solid #aab3c8; background: transparent; color: var(--ui); cursor: pointer; }
+.design-sw button.on { background: #c9d1dc; color: #101521; }
+.strip.selected { box-shadow: 0 0 0 3px #3b4352; position: relative; z-index: 1; }   /* selected strip: darker grey frame round the whole strip */
+.strip .col { display: flex; flex-direction: column; }
+.strip .left { border-right: 1px solid var(--strip-line); padding: 2px 3px; gap: 1px; }
+.strip .mid { padding: 0; gap: 0; min-width: 0; }
+.strip .right { border-left: 1px solid var(--strip-line); }
+.strip .right .box { flex: 0 0 var(--row); box-sizing: border-box; border-bottom: 1px solid var(--strip-line); text-align: center; padding: 1px 0; }
+.strip .right .box:first-child { flex: 1 0 var(--row); }
+.strip .right .box:last-child { border-bottom: 0; }
+.strip .right .box.warn { background: var(--note); }
+.panel .sub { font-size: .62rem; letter-spacing: .08em; color: var(--muted); margin: 6px 0 3px; text-transform: uppercase; }
+.lbl { font-size: .55rem; color: var(--muted); letter-spacing: .05em; display: block; }
+.info { display: flex; flex-direction: column; gap: 1px; }
+.panel dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 0; font-size: .8rem; }
+.panel dt { font-size: .6rem; letter-spacing: .08em; color: var(--muted); align-self: center; }
+.panel dd { margin: 0; font-weight: 600; }
+.panel .say { font: 700 1rem var(--mono); letter-spacing: .04em; }
+.rfl { font-family: var(--mono); font-size: 1rem; font-weight: 600; }
+.cs-row { display: flex; align-items: center; gap: 4px; padding-right: 2px; }
+.cs { background: var(--kind); font-weight: 700; font-size: .92rem; letter-spacing: .04em; padding: 0 6px; flex: 1; min-width: 0; text-align: center; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.route { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.strip .mid { position: relative; }
+.mid-top .route, .mid-top .ho-line { margin-right: 48px; }
+.et { position: absolute; right: 0; bottom: calc(var(--row) + 1px); width: 46px; height: var(--row); box-sizing: border-box; border-left: 1px solid var(--strip-line); border-top: 1px solid var(--strip-line); text-align: center; padding: 1px 0; border-radius: 0; }
+.times { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.mins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--strip-line); }
+.panel:has(.times) { width: 340px; }
+.panel:has(.times) .row button { white-space: nowrap; }
+.times button, .mins button { padding: 0; min-width: 0; min-height: 40px; font-family: var(--mono); font-weight: 600; }
+.ssr-opts { display: grid; gap: 4px; }
+.ssr-opts button { text-align: left; }
+.ssr-opts small { display: block; font-weight: 400; font-size: .65rem; color: var(--muted); letter-spacing: 0; }
+.edit { cursor: pointer; border-radius: 2px; }
+.edit:hover, .edit:focus-visible { outline: 1px solid var(--ink); outline-offset: 0; }
+.unset { color: #6b7488; }
+
+/* Edit panel */
+.cs.ho { outline: 2px solid var(--sel); outline-offset: -2px; }
+.ho-line { font-size: .62rem; font-weight: 700; letter-spacing: .04em; }
+.strip.dragging { touch-action: none; }
+.strip.dragging { position: relative; z-index: 5; box-shadow: 0 6px 16px rgba(0,0,0,.45); }
+.panel .ctl { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; width: 100%; text-align: left; margin-top: 3px; }
+.panel .ctl.next { background: var(--arr); }
+.panel .who { font-family: var(--font); font-size: .8rem; margin-bottom: 4px; }
+.fp-back[hidden] { display: none; }
+.fp-back { position: fixed; inset: 0; background: rgba(5,8,20,.6); z-index: 30; display: grid; place-items: center; padding: 16px; }
+.fp { background: var(--bay-head); color: var(--ink); border: 2px solid var(--ink); padding: 10px; width: min(760px, 100%); max-height: 90vh; overflow: auto; box-sizing: border-box; }
+.fp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.fp-head h2 { font-size: .8rem; letter-spacing: .08em; margin: 0; }
+.fp-head button { font: 700 .75rem var(--font); background: none; border: 0; cursor: pointer; color: var(--ink); letter-spacing: .08em; }
+.fp-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 4px; margin-bottom: 6px; }
+.fp label { display: block; font-size: .58rem; letter-spacing: .08em; color: var(--muted); }
+.fp .v { background: #fff; color: var(--ink); border: 1px solid var(--strip-line); font: 600 .82rem var(--mono); padding: 3px 5px; min-height: 1.2em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp .box { white-space: normal; min-height: 4.5em; line-height: 1.5; font-weight: 500; width: 100%; box-sizing: border-box; resize: vertical; }
+.fp input.v { width: 100%; box-sizing: border-box; color: var(--ink); }
+.fp .v:focus { outline: 2px solid var(--dep); outline-offset: -1px; }
+.fp .v.ro { background: var(--strip); }
+.fp textarea.v { white-space: pre-wrap; resize: vertical; width: 100%; box-sizing: border-box; }
+.fp-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.fp-actions button { font: 700 .8rem var(--font); letter-spacing: .08em; padding: 8px 18px; border: 1px solid var(--strip-line); background: var(--strip); color: var(--ink); cursor: pointer; }
+.fp-actions button.primary { background: var(--dep); }
+.panel {
+  position: fixed; z-index: 20; background: var(--bay-head); color: var(--ink);
+  border: 2px solid var(--ink); padding: 8px; width: 220px; font-size: .8rem;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+}
+.panel h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; margin: 0 0 6px; }
+.panel .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; max-height: 220px; overflow-y: auto; }
+.panel button { font: 600 .8rem var(--mono); background: var(--strip); color: var(--ink); border: 1px solid var(--strip-line); padding: 6px 2px; cursor: pointer; }
+.panel button:hover, .panel button:focus-visible { background: var(--sel); }
+.panel button.cur { background: var(--kind, var(--dep)); }
+.panel input { width: 100%; box-sizing: border-box; font: 600 .9rem var(--mono); padding: 5px; border: 1px solid var(--ink); margin-bottom: 6px; background: #fff; color: var(--ink); }
+.panel .row { display: flex; gap: 4px; margin-top: 6px; }
+.panel .row button { flex: 1; }
+.log { margin-top: 10px; font-family: var(--mono); font-size: .72rem; color: #aab3c8; min-height: 1.2em; }
+@media (prefers-reduced-motion: no-preference) { .strip { transition: box-shadow .1s; } }
+/* ---- In EuroScope: bays as floating windows above the radar ---- */
+.es-only { display: none; }
+body.es .es-only { display: block; }
+body.es .tab-only { display: none; }
+.esdesk { position: relative; height: max(560px, min(80vh, 840px)); overflow: hidden; border: 1px solid #000; background: #34444a; margin-top: 4px; }
+.esdesk[hidden] { display: none; }
+.es-radar { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.es-menu, .es-cmd { position: absolute; left: 0; right: 0; height: 22px; background: #1d2629; color: #9fb4b9; font: 600 .66rem var(--mono); display: flex; gap: 14px; align-items: center; padding: 0 8px; z-index: 1; white-space: nowrap; overflow: hidden; }
+.es-menu { top: 0; border-bottom: 1px solid #000; }
+.es-cmd { bottom: 0; border-top: 1px solid #000; color: #d7e3e6; }
+.es-cmd b { color: #f2d36b; font-weight: 600; }
+.board.es { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.board.es .bay, .eswin { position: absolute; pointer-events: auto; min-height: 0; display: flex; flex-direction: column; border: 1px solid #0d1118; box-shadow: 0 8px 22px rgba(0,0,0,.55); box-sizing: border-box; }
+.board.es .bay-body { overflow-y: auto; min-height: 0; padding-bottom: 14px; }
+.es-title { cursor: move; touch-action: none; user-select: none; gap: 6px; }
+.es-title .es-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.es-btn { font: 700 .62rem var(--mono); letter-spacing: .04em; background: transparent; border: 1px solid #5d6a80; color: var(--ink); padding: 0 6px; height: 18px; cursor: pointer; }
+.es-btn:hover, .es-btn:focus-visible { background: #fff; }
+.es-grip { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize; touch-action: none; z-index: 2;
+  background: linear-gradient(135deg, transparent 45%, #3d475a 45% 52%, transparent 52% 64%, #3d475a 64% 71%, transparent 71% 83%, #3d475a 83% 90%, transparent 90%); }
+.eswin.min .bay-body, .eswin.min .es-grip, .eswin.min .barbody { display: none; }
+#barwin { background: #10142b; }
+#barwin .es-title { background: #2c3560; color: var(--ui); border-bottom: 1px solid #0d1118; }
+#barwin .es-btn { color: var(--ui); border-color: #5a66a0; }
+#barwin .es-btn:hover { background: #3a4475; }
+#barwin .topbar { margin: 0; border: 0; padding-right: 22px; }
+body.es .conn, body.es .disc { display: none; }
+</style>
+
+<div class="topbar">
+  <button class="clock" id="clockbtn" aria-label="UTC time, tap for history"><span id="utc">--:--:--</span><small>UTC</small><span class="hist-n" id="histn">HISTORY 0</span></button>
+  <button class="wx" id="wxbtn" aria-label="Weather, tap for full METAR"><span class="arw">↓</span><span class="v atis">M</span><span class="arw">↑</span><span class="v atis">K</span><span class="sl">/</span><span class="v">24012KT</span><span class="sl">/</span><span class="v">1018</span><span class="sl">/</span><span class="v tl">TL70</span></button>
+  <div class="wtcs"><button class="wtc" data-i="0" aria-label="Wake turbulence timer 1"><span class="t">--</span></button><button class="wtc" data-i="1" aria-label="Wake turbulence timer 2"><span class="t">--</span></button></div>
+  <div class="conn">LKPR_TWR · LKPR</div>
+  <button class="disc" title="Disconnect">DISC</button>
+</div>
+<div class="wtc-pop" id="wtcpop" hidden><button data-min="2">2 MIN</button><button data-min="3">3 MIN</button><button data-min="4">4 MIN</button><button data-reset class="reset">RESET</button></div>
+<header>
+  <h1>Mock-up</h1>
+  <p><b>Strip design</b><span class="design-sw"><button data-v="1" onclick="setDesign(1)">V1</button><button data-v="2" onclick="setDesign(2)">V2</button><button data-v="3" onclick="setDesign(3)">IN EUROSCOPE</button></span> (in the app: switch on the connection screen). Top bar: ↓ arrival ATIS, ↑ departure ATIS / wind / QNH, then TL. Tap a bay header to sort it by time (ET if set, else EOBT / ETA). V2: Departures, Arrivals and <b>OTHERS</b> for all overflights (IFR in or entering your sectors, VFR within range of the airport): closed it is the narrow bar at the right edge, tap it to open the bay, tap the OTHERS header to hide it again; the strips you assume move to the top; triangle up = departure, down = arrival, diamond = overflight; right column: NOTE on top, STS below (departures only; arrivals have NOTE in the whole column); WTC timers show only the time and the weather text has priority in the top bar; tap the triangle to toggle CLR: indented = cleared (synced with EuroScope's clearance flag); arrivals show the COPN (entry point), EuroScope's time over it and the runway. Colours: green = selected (whether assumed or not), white = assumed, pink = concerned but not assumed, blue = released (to History after 30 s).</p>
+<p>CFL shows only the value (050, 120). <b>New:</b> departures show <b>EOBT</b>, the off-block time from the filed flight plan, in place of ETD. <b>New: STAND.</b> Departures: between SID and RWY; click = take the stand from Ground Radar (where the aircraft stands), right-click or long press = pick by hand. Arrivals: in the right column, STAND in the middle and NOTE at the bottom; click = Ground Radar assigns a stand automatically, right-click or long press = pick by hand. Texts sit on three rows shared across the strip, like the real EC strip: row 1 EOBT · callsign · flight rules · SID; row 2 time · SSR · RFL; row 3 ET and CFL · type · wake · ADEP · ADES · runway. The time box (72 px) holds EOBT (ETA / EST) on top, the time below, ET under it, and the <b>cleared level</b> at the bottom right in large type like the runway (tap it to change; tap the time for ET). The middle now shows SSR and RFL only.</p>
+<p class="tab-only">New: Release a departure or arrival (long-press the callsign, Release): the strip turns grey and drops to the bottom of its bay; after 30 seconds (set in EuroScope with .strips history 30) it moves to History. Assume or accept it again within that time and it is active again. Tap the UTC clock to open History, where a strip can go back to its bay. Top bar shows ATIS letter / wind / QNH; tap them for the full METAR. Earlier: tap a callsign to select its strip (dark frame round the whole strip; any edit selects too); long-press the callsign for assume / transfer. Two wake turbulence timers next to the METAR (tap, pick 2, 3 or 4 min, countdown, GO!; tap a running timer for RESET). Note popup has a LAND button (note turns yellow). Tap ET (the box left of SSR) to pick an estimated time, kept on the tablet only; tap SSR for AUTO ASSIGN, MANUAL SET or VFR. CLR and NOTE now sit inside the strip, and notes have no yellow background. <span class="tag-example">EXAMPLE TRAFFIC</span></p>
+<p class="es-only"><b>In EuroScope</b> (V2 strips, chosen with the IN EUROSCOPE switch above): the plugin opens the three bays (Departures, Arrivals, OTHERS) and the strip bar as their own windows that float above EuroScope (<b>.strips show</b> opens them, <b>.strips hide</b> closes them). Drag a title bar to move a window, drag the bottom-right corner to resize it, and – folds it to its title bar. A window can also be dragged to a second monitor. Positions and sizes are saved in your EuroScope settings and come back next time. The strips work as on the tablet, with the mouse: click = tap, right-click the callsign (or hold) = assume / transfer menu, hold and drag a strip to move it in its bay, mouse wheel scrolls a bay. A click on a field opens the same popup next to it, and typing a note or a squawk goes into that popup; EuroScope gets the keyboard back when it closes. The tablet keeps working at the same time and both show the same strips. The radar here is only a backdrop.</p>
+</header>
+<div class="board" id="board"></div>
+<div class="esdesk" id="esdesk" hidden>
+  <svg class="es-radar" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect width="1000" height="700" fill="#34444a"/>
+    <g fill="none" stroke="#46585e" stroke-width="1">
+      <circle cx="500" cy="380" r="110"/><circle cx="500" cy="380" r="220"/><circle cx="500" cy="380" r="330"/><circle cx="500" cy="380" r="440"/>
+      <path d="M60 520 L230 430 L320 300 L470 250 L640 240 L780 310 L930 280"/><path d="M120 120 L300 210 L500 380 L760 560 L960 640"/>
+    </g>
+    <g stroke="#c8d2d4" stroke-width="5" stroke-linecap="butt"><path d="M455 405 L560 345"/><path d="M470 330 L530 425"/></g>
+    <g fill="#8fa3a8" font-family="Consolas, monospace" font-size="11"><text x="568" y="342">24</text><text x="430" y="418">06</text><text x="535" y="438">30</text><text x="458" y="326">12</text></g>
+    <g fill="#d9e6e8" font-family="Consolas, monospace" font-size="11">
+      <rect x="296" y="296" width="7" height="7" fill="none" stroke="#d9e6e8"/><path d="M303 299 L340 280" stroke="#d9e6e8"/><text x="344" y="276">UAE139</text><text x="344" y="289">080 250</text>
+      <rect x="716" y="220" width="7" height="7" fill="none" stroke="#d9e6e8"/><path d="M723 223 L752 206" stroke="#d9e6e8"/><text x="756" y="202">CSA6TM</text><text x="756" y="215">060 210</text>
+      <rect x="610" y="500" width="7" height="7" fill="none" stroke="#9fb4b9"/><text x="622" y="512" fill="#9fb4b9">SWR95R 360</text>
+      <rect x="560" y="300" width="6" height="6" fill="#d9e6e8"/><text x="572" y="296">DLH1395</text>
+    </g>
+  </svg>
+  <div class="es-menu"><span>OPEN</span><span>SETTINGS</span><span>OTHER SET</span><span>LKPR_TWR</span><span>LKPR 24</span></div>
+  <div class="eswin" id="barwin"><div class="bay-head es-title" data-move="bar"><span class="es-name">STRIP BAR · LKPR_TWR</span><button class="es-btn" data-fold="bar" title="Fold to the title bar">–</button></div><div class="barbody"></div><div class="es-grip" data-resize="bar"></div></div>
+  <div class="es-cmd"><span><b>.strips show</b> opens the strip windows · <b>.strips hide</b> closes them</span></div>
+</div>
+<div class="log" id="log" aria-live="polite">Edits show here as the message the tablet would send to EuroScope.</div>
+<div class="panel" id="panel" hidden></div>
+<div class="fp-back" id="fpdlg" hidden></div>
+
+<script>
+const BAYS = [["dep", "Departures"], ["arr", "Arrivals"], ["over", "Overflying"]];
+const BAYS2 = [["dep", "Departures"], ["arr", "Arrivals"], ["oth", "Others"]];
+// V2 / EuroScope: all overflights go into OTHERS.
+function bayOf(s) {
+  if (design < 2) return s.k;
+  if (s.k === "over") return "oth";
+  return s.k;
+}
+const inBay = (s, id) => bayOf(s) === id;
+let othOpen = false;
+try { othOpen = localStorage.getItem("othOpen") === "1"; } catch (e) {}
+function setOth(open) { othOpen = open; try { localStorage.setItem("othOpen", open ? "1" : "0"); } catch (e) {} render(); }
+// Example procedures per runway (made up for the mock-up; the app reads them from your sector file).
+const SIDS = {
+  "24": ["VOZ2B","LOMK2B","ERK3B","RAPET2B","OKG2B","BAGRU2B","SOMIS2B"],
+  "06": ["VOZ1A","LOMK1A","ERK2A","RAPET1A","OKG1A"],
+  "30": ["VOZ3C","ERK1C","RAPET3C","BAGRU1C"],
+  "12": ["LOMK1D","OKG2D","SOMIS1D"],
+};
+const STARS = {
+  "24": ["VOZ7P","ERK3P","LOMK1P","RAPET1P","OKG1P"],
+  "06": ["VOZ2N","ERK1N","OKG3N"],
+  "30": ["VOZ1R","RAPET2R"],
+  "12": ["LOMK2S","OKG1S"],
+};
+const RWYS = ["06","12","24","30"];
+// From EuroScope's ICAO_Airlines.txt / ICAO_Airports.txt (examples here).
+const AIRLINES = {CSA: "CSA", RYR: "RYANAIR", WZZ: "WIZZ AIR", DLH: "LUFTHANSA", UAE: "EMIRATES", SWR: "SWISS", TVS: "SKYTRAVEL", LOT: "POLLOT", THY: "TURKISH"};
+const AIRPORTS = {LKPR: "Praha Ruzyne", EGLL: "London Heathrow", LEMD: "Madrid Barajas", LTFJ: "Istanbul Sabiha Gokcen", EDDF: "Frankfurt Main", LKVO: "Vodochody", LKMT: "Ostrava Mosnov", OMDB: "Dubai Intl", LKKB: "Praha Kbely", LKCS: "Ceske Budejovice", LSZH: "Zurich", EPWA: "Warszawa Chopin"};
+const NATO = {A:"ALFA",B:"BRAVO",C:"CHARLIE",D:"DELTA",E:"ECHO",F:"FOXTROT",G:"GOLF",H:"HOTEL",I:"INDIA",J:"JULIETT",K:"KILO",L:"LIMA",M:"MIKE",N:"NOVEMBER",O:"OSCAR",P:"PAPA",Q:"QUEBEC",R:"ROMEO",S:"SIERRA",T:"TANGO",U:"UNIFORM",V:"VICTOR",W:"WHISKEY",X:"XRAY",Y:"YANKEE",Z:"ZULU"};
+const DIG = ["ZERO","ONE","TWO","THREE","FOUR","FIVE","SIX","SEVEN","EIGHT","NINER"];
+function spoken(cs) {
+  const tel = AIRLINES[cs.slice(0, 3)];
+  const rest = tel ? cs.slice(3) : cs;
+  const words = [...rest].map(c => /\d/.test(c) ? DIG[+c] : NATO[c] || c);
+  return (tel ? tel + " " : "") + words.join(" ");
+}
+// Ground states as in the EuroScope departure list (code sent to EuroScope → label on the strip).
+const STS = [["", "NONE"], ["STBY", "STBY"], ["ST-UP", "START UP"], ["PUSH", "PUSH"], ["TAXI", "TAXI"], ["LINEUP", "LINE UP"], ["DEPA", "TAKE OFF"]];
+const STS_LABEL = Object.fromEntries(STS.filter(x => x[0]));
+// Example controllers online. "next" is what EuroScope predicts along each route.
+const ONLINE = [["LKAA_APP","APP","120.530"],["LKAA_CTR","PRG","127.130"],["LKPR_GND","GND","121.900"],["LKPR_DEL","DEL","120.880"],["EDMM_CTR","MMC","133.680"],["LOVV_CTR","WC","134.350"]];
+const NEXT = {dep: ["LKAA_APP","LKAA_CTR"], arr: ["LKPR_GND"], over: ["LKAA_CTR"]};
+const CFLS = [0,30,40,50,60,70,80,90,100,110,120,130,140,150,160,170,180,190,200,210,240,270,300];
+
+const strips = [
+  {cs:"CSA123", stand:"12", grp:"12", clr:true, sts:"", trk:"me", by:"LKPR_TWR", rules:"I", tas:450, altn:"EGKK", eet:"0205", rmk:"PBN/A1B1C1D1 DOF/261122 RMK/TCAS", k:"dep", bay:"clearance", type:"A320", wake:"M", adep:"LKPR", ades:"EGLL", rwy:"24", sid:"VOZ2B", star:"", sq:"2341", xpdr:"2341", rfl:370, cfl:50, eobt:"1735", route:"VOZ UN871 ERNAS UL608 LOGAN", note:""},
+  {cs:"RYR8KP", stand:"", grp:"4A", trk:"", by:"", rules:"I", tas:447, altn:"LEZG", eet:"0245", rmk:"PBN/A1B1C1D1O1S1 DOF/261122", k:"dep", bay:"clearance", type:"B738", wake:"M", adep:"LKPR", ades:"LEMD", rwy:"24", sid:"", star:"", sq:"2355", xpdr:"2000", rfl:380, cfl:0, eobt:"1740", route:"BAGRU T720 SOMIS UL856", note:"NO PDC"},
+  {cs:"WZZ2KT", stand:"21", grp:"21", et:"1735", clr:true, sts:"TAXI", trk:"me", by:"LKPR_TWR", rules:"I", tas:452, altn:"LTBA", eet:"0210", rmk:"DOF/261122", k:"dep", bay:"ground", type:"A21N", wake:"M", adep:"LKPR", ades:"LTFJ", rwy:"24", sid:"RAPET2B", star:"", sq:"5112", xpdr:"5112", rfl:350, cfl:50, eobt:"1725", route:"RAPET L725 NIGOR M867", note:"DE-ICE"},
+  {cs:"DLH1395", stand:"8", grp:"8", clr:true, sts:"LINEUP", trk:"me", by:"LKPR_TWR", rules:"I", tas:430, altn:"EDDS", eet:"0050", rmk:"DOF/261122", hoTo:"LKAA_APP", k:"dep", bay:"runway", type:"A20N", wake:"M", adep:"LKPR", ades:"EDDF", rwy:"24", sid:"LOMK2B", star:"", sq:"2367", xpdr:"2367", rfl:330, cfl:50, eobt:"1720", route:"LOMKI T207 ESISA", note:""},
+  {cs:"OKSBC", stand:"GA2", grp:"GA2", clr:true, sts:"DEPA", trk:"", by:"", rules:"V", tas:105, altn:"", eet:"0040", rmk:"VFR TRAINING", k:"dep", bay:"airborne", type:"C172", wake:"L", adep:"LKPR", ades:"LKVO", rwy:"24", sid:"", star:"", sq:"7001", xpdr:"7001", rfl:35, cfl:35, eobt:"1700", route:"VFR VIA NORTH", note:"VFR"},
+  {cs:"CSA6TM", stand:"", et:"1710", trk:"other", by:"LKAA_APP", rules:"I", tas:270, altn:"LKMT", eet:"0055", rmk:"DOF/261122", hoMe:true, k:"arr", bay:"arrivals", type:"AT76", wake:"M", adep:"LKMT", ades:"LKPR", rwy:"24", sid:"", star:"OKG1P", sq:"3305", xpdr:"3305", rfl:210, cfl:60, eobt:"1650", route:"OKG", note:""},
+  {cs:"UAE139", stand:"30", trk:"other", by:"LKAA_APP", rules:"I", tas:490, altn:"EDDM", eet:"0545", rmk:"DOF/261122 RMK/TCAS", k:"arr", bay:"arrivals", type:"B77W", wake:"H", adep:"OMDB", ades:"LKPR", rwy:"24", sid:"", star:"VOZ7P", sq:"4402", xpdr:"4402", rfl:370, cfl:80, eobt:"1310", route:"VOZ", note:"ILS"},
+  {cs:"OKKAV", trk:"", by:"", rules:"V", tas:110, altn:"", eet:"0110", rmk:"VFR", k:"over", bay:"", type:"P28A", wake:"L", adep:"LKKB", ades:"LKCS", rwy:"", sid:"", star:"", sq:"7000", xpdr:"7000", rfl:30, cfl:30, eobt:"1715", route:"VFR ZONE TRANSIT NORTH-SOUTH", note:"VFR"},
+  {cs:"OKJUL", trk:"me", by:"LKPR_TWR", rules:"V", tas:95, altn:"", eet:"0050", rmk:"VFR", k:"over", bay:"", type:"C152", wake:"L", adep:"LKTB", ades:"LKLT", rwy:"", sid:"", star:"", sq:"7000", xpdr:"7000", rfl:25, cfl:25, eobt:"1720", route:"VFR", note:""},
+  {cs:"OKUAH", trk:"", by:"", rules:"V", tas:120, altn:"", eet:"0130", rmk:"VFR", k:"over", bay:"", type:"PC12", wake:"L", adep:"LKMH", ades:"LKPD", rwy:"", sid:"", star:"", sq:"7000", xpdr:"7000", rfl:45, cfl:45, eobt:"1728", route:"VFR", note:""},
+  {cs:"SWR95R", trk:"other", by:"LKAA_CTR", rules:"I", tas:460, altn:"EPMO", eet:"0140", rmk:"DOF/261122", k:"over", bay:"", type:"BCS3", wake:"M", adep:"LSZH", ades:"EPWA", rwy:"", sid:"", star:"", sq:"6621", xpdr:"6621", rfl:360, cfl:360, eobt:"1630", route:"RAPET L725 VOZ", note:""},
+];
+
+const $ = s => document.querySelector(s);
+const board = $("#board"), panel = $("#panel"), log = $("#log");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const lvl = ft => ft === 0 ? "" : ft < 100 ? "A" + String(ft).padStart(3, "0") : String(ft);
+const lvl3 = ft => ft === 0 ? "" : String(ft).padStart(3, "0");   // V2: values only, 050 / 120
+
+// V2: grip | time column | callsign, SSR/CFL/RFL, type ADEP ADES | SID/STAR + RWY | STS + READ (CLR)
+// Example COPN (entry coordination point) per arrival; in the app it comes from EuroScope.
+function copnName(s) { return (s.star || "").replace(/\d.*$/, "") || "COPN"; }
+function copnTime(s) {   // mock: some minutes before the ETA
+  const m = +s.eobt.slice(0, 2) * 60 + +s.eobt.slice(2) - 12;
+  const x = (m + 1440) % 1440;
+  return String(Math.floor(x / 60)).padStart(2, "0") + String(x % 60).padStart(2, "0");
+}
+// STAND: click = from Ground Radar (departures: the stand the aircraft stands on; arrivals: Ground Radar auto-assigns one);
+// right-click or long press = pick a stand by hand.
+const standHtml = (s, cls) => `<span class="${cls} edit ${s.stand ? "" : "unset"}" tabindex="0" data-f="stand" title="${s.k === "dep" ? "Click: get the stand from Ground Radar" : "Click: Ground Radar assigns a stand automatically"} · right-click / long press: pick by hand">${esc(s.stand || "STAND")}</span>`;
+function stripHtmlV2(s) {
+  const proc = s.k === "dep" ? s.sid : s.star;
+  const st = s.trk === "me" ? "mine" : "";
+  const lbl = s.k === "dep" ? "EOBT" : s.k === "arr" ? "ETA" : "EST";
+  const kindLbl = {dep: "DEP", arr: "ARR", over: "OVR"}[s.k];
+  return `<div class="strip v2 ${s.k} ${st} ${(s.k === "dep" ? s.clr : s.indent) ? "indent" : ""} ${s.cs === selectedCs ? "selected" : ""} ${s.rel ? "released" : ""}" data-cs="${s.cs}">
+    <div class="grip edit ${s.k === "dep" ? "up" : s.k === "arr" ? "down" : "side"}" tabindex="0" data-f="indent" title="Tap: CLR on/off (indented = cleared). Drag (or hold and drag) to move the strip"></div>
+    <div class="tc2">
+      <span class="t-lbl">${lbl}</span>
+      <span class="tm2 edit" tabindex="0" data-f="et" title="Time; tap to set ET (tablet only)">${esc(s.eobt)}</span>
+      <span class="et2 edit ${s.et ? "" : "empty"}" tabindex="0" data-f="et" title="ET (tablet only)">${esc(s.et || "")}</span>
+      ${s.k === "arr" ? "" : `<span class="cfl2 edit ${s.cfl ? "" : "unset"}" tabindex="0" data-f="cfl" title="Cleared level">${lvl3(s.cfl) || "CFL"}</span>`}
+    </div>
+    <div class="mid3">
+      <span class="cs edit ${s.hoMe ? "ho" : ""}" tabindex="0" data-f="cs">${esc(s.cs)}</span>
+      <span class="fr3 edit" tabindex="0" data-f="info" title="Flight rules · callsign and aerodromes">${s.rules === "V" ? "V" : "I"}</span>
+      ${s.rel ? `<span class="ho2 ho3">TO HISTORY ${relLeft(s)}</span>` : s.hoTo ? `<span class="ho2 ho3">→ ${esc(s.hoTo)}</span>` : s.hoMe ? `<span class="ho2 ho3">← ${esc(s.by)}</span>` : ""}
+      <span class="ssr3 edit ${s.xpdr && s.xpdr !== s.sq ? "warn2" : ""}" tabindex="0" data-f="ssr">${s.sq || "----"}</span>
+      <span class="rfl3">${s.rfl}</span>
+      <span class="c1 edit" tabindex="0" data-f="fp">${esc(s.type)}</span>
+      <span class="c2 edit" tabindex="0" data-f="fp">${esc(s.wake)}</span>
+      <span class="c3 edit" tabindex="0" data-f="info">${esc(s.adep)}</span>
+      <span class="c4 edit" tabindex="0" data-f="info">${esc(s.ades)}</span>
+    </div>
+    ${s.k === "over" ? "" : `<div class="rc3">
+      ${s.k === "arr"
+        ? `<span class="proc2" title="Entry coordination point (COPN)">${esc(copnName(s))}</span><span class="fap2" title="EuroScope's time over the COPN">${copnTime(s)}</span>`
+        : `<span class="proc2 edit" tabindex="0" data-f="rwy">${esc(proc || "SID")}</span>`}
+      ${s.k === "dep" ? standHtml(s, "stand3") : ""}
+      <span class="rwy2 edit" tabindex="0" data-f="rwy">${esc(s.rwy) || "—"}</span>
+    </div>`}
+    ${s.k === "arr" ? `<div class="nc3">${standHtml(s, "stand4")}
+      <span class="note4 edit ${s.note === "LAND" ? "land" : ""}" tabindex="0" data-f="note" title="Note (EuroScope scratchpad)">${esc(s.note)}</span>
+    </div>` : `<div>
+      <span class="box2 note3 edit ${s.note === "LAND" ? "land" : ""} ${s.k === "dep" ? "" : "full"}" tabindex="0" data-f="note" title="Note (EuroScope scratchpad)">${esc(s.note)}</span>
+      ${s.k === "dep" ? `<span class="box2 sts edit ${s.sts ? "set" : ""}" tabindex="0" data-f="sts">${esc(STS_LABEL[s.sts] || "STS")}</span>` : ""}
+    </div>`}
+  </div>`;
+}
+
+function stripHtml(s) {
+  if (design >= 2) return stripHtmlV2(s);
+  const proc = s.k === "dep" ? s.sid : s.star;
+  return `<div class="strip ${s.k} ${s.cs === selectedCs ? "selected" : ""} ${s.rel ? "released" : ""}" data-cs="${s.cs}">
+    <div class="col left">
+      <span class="mono">${esc(s.type)}/${esc(s.wake)}</span>
+      <span class="edit info" tabindex="0" data-f="info" title="Callsign and aerodromes">
+        <span class="mono">${esc(s.k === "dep" ? s.ades : s.adep)}</span>
+        <span class="rfl">${s.rfl}</span>
+      </span>
+    </div>
+    <div class="col mid">
+      <div class="mid-top">
+        <div class="cs-row"><span class="cs edit ${s.hoMe ? "ho" : ""}" tabindex="0" data-f="cs">${esc(s.cs)}</span><span class="mono">${esc(s.eobt)}</span>${s.trk === "me" ? '<span class="mono">●</span>' : ""}</div>
+        <div class="route">${s.k === "over" ? "" : `<span class="edit mono ${proc ? "" : "unset"}" tabindex="0" data-f="rwy"><b>${esc(proc || (s.k === "dep" ? "SID" : "STAR"))}</b></span> `}<span class="edit" tabindex="0" data-f="fp">${esc(s.route)}</span></div>
+        ${s.rel ? `<div class="ho-line">RELEASED · TO HISTORY IN ${relLeft(s)}</div>` : s.hoTo ? `<div class="ho-line">TRANSFER TO ${esc(s.hoTo)}</div>` : s.hoMe ? `<div class="ho-line">TRANSFER FROM ${esc(s.by)}</div>` : ""}
+      </div>
+      <div class="et edit" tabindex="0" data-f="et" title="Estimated time (tablet only)"><span class="lbl">ET</span><span class="mono">${esc(s.et || "") || "—"}</span></div>
+      <div class="ops">
+        <div class="cell edit clr ${s.clr ? "on" : ""}" tabindex="0" data-f="clr" title="Clearance delivered"><span class="lbl">CLR</span><span class="val">${s.clr ? "✓" : ""}</span></div>
+        <div class="cell edit sts ${s.sts ? "set" : ""}" tabindex="0" data-f="sts"><span class="lbl">STS</span><span class="val">${esc(STS_LABEL[s.sts] || "")}</span></div>
+        <div class="cell edit note-cell ${s.note ? "has" : ""} ${s.note === "LAND" ? "land" : ""}" tabindex="0" data-f="note"><span class="lbl">NOTE</span><span class="val">${esc(s.note)}</span></div>
+      </div>
+    </div>
+    <div class="col right">
+      <div class="box edit" tabindex="0" data-f="cfl"><span class="lbl">CFL</span><span class="mono">${lvl(s.cfl) || "—"}</span></div>
+      <div class="box edit ${s.xpdr && s.xpdr !== s.sq ? "warn" : ""}" tabindex="0" data-f="ssr" title="Assigned in EuroScope${s.xpdr !== s.sq ? ", pilot squawks " + s.xpdr : ""}"><span class="lbl">SSR</span><span class="mono">${s.sq || "—"}</span></div>
+      <div class="box edit" tabindex="0" data-f="rwy"><span class="lbl">RWY</span><span class="mono">${esc(s.rwy) || "—"}</span></div>
+    </div>
+  </div>`;
+}
+
+let design = 1;
+try { design = +localStorage.getItem("design") || 1; } catch (e) {}
+function setDesign(v) {
+  design = v; try { localStorage.setItem("design", v); } catch (e) {}
+  document.querySelectorAll(".design-sw button").forEach(b => b.classList.toggle("on", +b.dataset.v === v));
+  esMode(design === 3);
+  render();
+}
+function render() {
+  const esm = design === 3;
+  board.classList.toggle("v2", design >= 2);
+  board.classList.toggle("two", design >= 2);
+  board.classList.toggle("es", esm);
+  // Keep each bay's scroll position across redraws.
+  const scr = {}; board.querySelectorAll(".bay").forEach(b => scr[b.dataset.bay] = b.querySelector(".bay-body").scrollTop);
+  histn.textContent = "HISTORY " + strips.filter(s => s.hist).length;
+  // V2 has Departures, Arrivals and OTHERS (all overflights).
+  const bays = design >= 2 ? BAYS2 : BAYS;
+  board.classList.toggle("oth-open", design >= 2 && othOpen);
+  board.innerHTML = bays.map(([id, name]) => {
+    // Released strips sink to the bottom of their bay; in OTHERS, assumed strips stay on top.
+    const rank = s => (s.rel ? 2 : 0) + (id === "oth" && s.trk !== "me" ? 1 : 0);
+    const list = strips.filter(s => inBay(s, id) && !s.hist).sort((a, b) => rank(a) - rank(b));
+    if (esm) {
+      const g = geom[id];
+      return `<section class="bay eswin ${g.min ? "min" : ""}" data-bay="${id}" style="${geomStyle(g)}"><div class="bay-head es-title" data-move="${id}"><span class="es-name">${name}</span><span class="count">${list.length}</span>${id === "oth" ? "" : `<button class="es-btn" data-sort="${id}" title="Sort by time">⇅ TIME</button>`}<button class="es-btn" data-fold="${id}" title="${g.min ? "Unfold" : "Fold to the title bar"}">${g.min ? "▢" : "–"}</button></div>
+        <div class="bay-body">${list.map(stripHtml).join("")}</div><div class="es-grip" data-resize="${id}" title="Drag to resize"></div></section>`;
+    }
+    if (id === "oth") {
+      if (!othOpen) return `<button class="oth-bar" data-oth="open" title="Open the OTHERS bay (overflights)">OTHERS<span class="count">${list.length}</span></button>`;
+      return `<section class="bay" data-bay="oth"><div class="bay-head" data-oth="close" title="Tap to hide the OTHERS bay"><span>Others<span class="hide-lbl">TAP TO HIDE</span></span><span class="count">${list.length}</span></div>
+      <div class="bay-body">${list.map(stripHtml).join("")}</div></section>`;
+    }
+    return `<section class="bay" data-bay="${id}"><div class="bay-head" data-sort="${id}" title="Tap to sort by time"><span>${name}<span class="sort">⇅ TIME</span></span><span class="count">${list.length}</span></div>
+      <div class="bay-body">${list.map(stripHtml).join("")}</div></section>`;
+  }).join("");
+  board.querySelectorAll(".bay").forEach(b => { if (scr[b.dataset.bay]) b.querySelector(".bay-body").scrollTop = scr[b.dataset.bay]; });
+}
+
+// Tap a bay header: sort it by time, earliest first. ET wins when set; otherwise ETD for
+// departures, ETA for arrivals, sector entry for overflights. Times are taken relative to now,
+// so 2350 comes before 0010 around midnight.
+function timeKey(s) {
+  const t = s.et || s.eobt;
+  if (!t) return 1e9;
+  const now = new Date(), n = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const m = +t.slice(0, 2) * 60 + +t.slice(2);
+  return ((m - n + 720 + 1440) % 1440) - 720;   // -12 h .. +12 h around now
+}
+board.addEventListener("click", e => {
+  const o = e.target.closest("[data-oth]"); if (o) { setOth(o.dataset.oth === "open"); return; }
+  const h = e.target.closest("[data-sort]"); if (!h) return;
+  const id = h.dataset.sort;
+  const inB = s => inBay(s, id);
+  const sorted = strips.filter(inB).sort((a, b) => timeKey(a) - timeKey(b));
+  const rest = strips.filter(s => !inB(s));
+  strips.length = 0; strips.push(...sorted, ...rest);
+  cmd({type: "reorder", bay: id, callsigns: sorted.map(s => s.cs)});
+  render();
+});
+
+function send(cs, set) {
+  log.textContent = "→ " + JSON.stringify({type: "edit", id: "e" + Date.now() % 1000, callsign: cs, set});
+}
+
+// The strip last used stays selected until another one is used.
+let selectedCs = null;
+function select(cs) {
+  selectedCs = cs;
+  board.querySelectorAll(".strip").forEach(x => x.classList.toggle("selected", x.dataset.cs === cs));
+}
+
+function openPanel(el) {
+  const cs = el.closest(".strip").dataset.cs, f = el.dataset.f, s = strips.find(x => x.cs === cs);
+  select(cs);
+  if (f === "cs") return;
+  // V2: the indent is the clearance flag (CLR); indented = cleared, synced with EuroScope.
+  // Arrivals bay: the indent is only a marker on the tablet, nothing is sent.
+  if (f === "indent" && s.k !== "dep") { s.indent = !s.indent; return render(); }
+  if (f === "indent") { s.clr = !s.clr; cmd({type: "edit", callsign: s.cs, set: {clearance: s.clr}}); return render(); }   // short tap on the callsign only selects; a long press opens the control popup
+  const r = el.getBoundingClientRect();
+  if (f === "fp") return openFlightPlan(s);
+  if (f === "info") return openInfo(s, r);
+  if (f === "clr") { s.clr = !s.clr; cmd({type: "edit", callsign: s.cs, set: {clearance: s.clr}}); return render(); }
+  if (f === "sts") return openSts(s, r);
+  if (f === "et") return openEt(s, r);
+  if (f === "ssr") return openSsr(s, r);
+  if (f === "stand") return autoStand(s);
+  if (f === "cs") return openControl(s, r);
+  const opts = (list, cur, fmt = v => v, attr = "data-v") => `<div class="opts">${list.map(v =>
+    `<button ${attr}="${v}" class="${v === cur ? "cur" : ""}">${fmt(v) || "NONE"}</button>`).join("")}</div>`;
+  const proc = s.k === "arr" ? "STAR" : "SID";
+  let rwy = s.rwy || "24";
+  const draw = () => {
+    let body = "";
+    if (f === "cfl") body = opts(CFLS, s.cfl, design >= 2 ? lvl3 : lvl);
+    else if (f === "rwy") {
+      body = `<div class="sub">Runway</div>` + opts(RWYS, rwy, v => v, "data-rwy");
+      if (s.k === "over") body += `<div class="row"><button data-setrwy>Set runway ${rwy}</button></div>`;
+      else {
+        const list = (s.k === "arr" ? STARS : SIDS)[rwy] || [];
+        const cur = rwy === s.rwy ? (s.k === "arr" ? s.star : s.sid) : null;
+        body += `<div class="sub">${proc} for runway ${rwy}</div>` + opts(list, cur) +
+          `<div class="row"><button data-v="">No ${proc}</button>${rwy !== s.rwy ? `<button data-setrwy>Runway only</button>` : ""}</div>`;
+      }
+    } else body = `<input id="pin" maxlength="30" value="${esc(s.note)}" aria-label="Note">
+      <div class="row"><button data-v="LAND" class="land-btn">LAND</button><button data-ok>Set</button><button data-v="">Clear</button></div>`;
+    const title = {cfl: "Cleared level", rwy: s.k === "over" ? "Runway" : "Runway and " + proc, note: "Note"}[f];
+    panel.innerHTML = `<h2>${cs} · ${title}</h2>${body}`;
+  };
+  draw();
+  panel.style.setProperty("--kind", s.k === "arr" ? "var(--arr)" : "var(--dep)");
+  panel.hidden = false;
+  const place = () => {
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    panel.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
+    panel.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 4)) + "px";
+  };
+  place();
+  const input = panel.querySelector("input");
+  if (input) { input.focus(); input.select(); }
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.rwy) { rwy = b.dataset.rwy; draw(); place(); return; }   // list follows the runway
+    if (f === "rwy") {
+      const set = {rwy};
+      s.rwy = rwy;
+      if (!b.hasAttribute("data-setrwy")) {
+        const key = s.k === "arr" ? "star" : "sid";
+        s[key] = b.dataset.v; set[key] = b.dataset.v;
+      }
+      send(cs, set);
+    } else {
+      const v = b.hasAttribute("data-ok") ? panel.querySelector("input").value.toUpperCase().trim() : b.dataset.v;
+      if (f === "cfl") { s.cfl = +v; send(cs, {cfl: +v}); }
+      else { s.note = v; send(cs, {scratch: v}); }
+    }
+    panel.hidden = true; render();
+  };
+  panel.onkeydown = e => { if (e.key === "Enter" && input) panel.querySelector("[data-ok]").click(); if (e.key === "Escape") panel.hidden = true; };
+}
+
+function placePanel(r) {
+  const w = panel.offsetWidth, h = panel.offsetHeight;
+  panel.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + "px";
+  panel.style.top = Math.max(8, Math.min(innerHeight - h - 8, r.bottom + 4)) + "px";
+}
+function cmd(o) { log.textContent = "→ " + JSON.stringify({id: "c" + Date.now() % 1000, ...o}); }
+
+function openControl(s, r) {
+  const who = s.trk === "me" ? "Tracked by you" : s.trk === "other" ? "Tracked by " + s.by : "Not tracked";
+  const ctl = (c, next) => `<button class="ctl ${next ? "next" : ""}" data-to="${c[0]}"><span>${c[0]}</span><span>${c[1]}</span><span>${c[2]}</span></button>`;
+  const next = NEXT[s.k].map(n => ONLINE.find(c => c[0] === n));
+  const others = ONLINE.filter(c => !NEXT[s.k].includes(c[0]));
+  let body = `<div class="who">${who}${s.hoTo ? ", transfer to " + s.hoTo + " in progress" : ""}</div>`;
+  if (s.hoMe) body += `<div class="row"><button class="cur" data-a="acceptHandoff">Accept</button><button data-a="refuseHandoff">Refuse</button></div>`;
+  body += `<div class="row">${s.trk === "me" ? `<button data-a="release">Release</button>` : `<button data-a="assume">Assume</button>`}</div>`;
+  if (s.trk === "me") body += `<div class="sub">Transfer to · next on route</div>${next.map(c => ctl(c, true)).join("")}
+    <div class="sub">Other controllers online</div>${others.map(c => ctl(c, false)).join("")}`;
+  panel.innerHTML = `<h2>${s.cs} · Control</h2>${body}`;
+  panel.style.width = "260px";
+  panel.hidden = false; placePanel(r);
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.to) { s.hoTo = b.dataset.to; cmd({type: "transfer", callsign: s.cs, to: b.dataset.to}); }
+    else {
+      const a = b.dataset.a; cmd({type: a, callsign: s.cs});
+      if (a === "assume" || a === "acceptHandoff") { delete s.rel; s.trk = "me"; s.by = "LKPR_TWR"; s.hoMe = false; }
+      if (a === "release") {
+        s.trk = ""; s.by = ""; s.hoTo = "";
+        // Departures and arrivals turn grey at the bottom of the bay; after 30 s they go to History.
+        if (s.k !== "over") s.rel = Date.now();
+      }
+      if (a === "refuseHandoff") s.hoMe = false;
+    }
+    panel.hidden = true; panel.style.width = ""; render();
+  };
+}
+
+function openInfo(s, r) {
+  panel.innerHTML = `<h2>${s.cs}</h2>
+    <dl>
+      <dt>CALLSIGN</dt><dd class="say">${esc(spoken(s.cs))}</dd>
+      <dt>FROM</dt><dd>${esc(s.adep)} · ${esc(AIRPORTS[s.adep] || "unknown")}</dd>
+      <dt>TO</dt><dd>${esc(s.ades)} · ${esc(AIRPORTS[s.ades] || "unknown")}</dd>
+    </dl>`;
+  panel.style.width = "300px";
+  panel.hidden = false; placePanel(r);
+  panel.onclick = () => { panel.hidden = true; panel.style.width = ""; };
+}
+
+function openSts(s, r) {
+  panel.innerHTML = `<h2>${s.cs} · Status</h2><div class="opts" style="grid-template-columns:1fr 1fr">${STS.map(([code, label]) =>
+    `<button data-sts="${code}" class="${code === (s.sts || "") ? "cur" : ""}">${label}</button>`).join("")}</div>`;
+  panel.hidden = false; placePanel(r);
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    s.sts = b.dataset.sts; cmd({type: "edit", callsign: s.cs, set: {groundState: s.sts}});
+    panel.hidden = true; render();
+  };
+}
+
+// ET: a time for the controller only (stays on the tablet, not sent to EuroScope).
+function openEt(s, r) {
+  const hhmm = m => { m = ((m % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0"); };
+  const now = new Date(), base = Math.ceil((now.getUTCHours() * 60 + now.getUTCMinutes()) / 5) * 5;
+  let page = 0, pick = null;   // pick = start of the chosen 5-minute block, in minutes
+  const draw = () => {
+    const start = base + page * 60;
+    const slots = Array.from({length: 12}, (_, i) => start + i * 5);
+    panel.innerHTML = `<h2>${s.cs} · Estimated time (UTC)</h2>
+      <div class="sub">${pick === null ? "1. Pick the 5-minute block" : "2. Pick the minute"}</div>
+      <div class="times">${slots.map(m => `<button data-blk="${m}" class="${m === pick ? "cur" : ""}">${hhmm(m)}</button>`).join("")}</div>
+      ${pick === null ? "" : `<div class="mins">${Array.from({length: 6}, (_, i) => `<button data-t="${hhmm(pick + i)}" class="${hhmm(pick + i) === s.et ? "cur" : ""}">${hhmm(pick + i)}</button>`).join("")}</div>`}
+      <div class="row"><button data-pg="-1" aria-label="Earlier hour">◀ EARLIER</button><button data-pg="1" aria-label="Later hour">LATER ▶</button><button data-t="">CLEAR</button></div>`;
+    placePanel(r);
+  };
+  panel.hidden = false; draw();
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.pg) { page += +b.dataset.pg; pick = null; return draw(); }
+    if (b.dataset.blk) { pick = +b.dataset.blk; return draw(); }
+    s.et = b.dataset.t; log.textContent = `ET ${s.cs} = ${s.et || "cleared"} (kept on the tablet, nothing sent to EuroScope)`;
+    panel.hidden = true; render();
+  };
+}
+
+// Stand: picked from the airport's stand list (example LZIB stands here). The plugin fills it in
+// on its own when the Ground Radar plugin has a stand for the flight; a manual pick overrides it.
+const STANDS = ["1","2","3","4","4A","5","6","7","8","9","10","11","12","13","14","15","21","22","23","30","31","32","GA1","GA2","GA3"];
+function autoStand(s) {
+  if (s.k === "dep") {   // the stand Ground Radar sees the aircraft on
+    if (s.grp) { s.stand = s.grp; log.textContent = `STAND ${s.cs} = ${s.stand} (from Ground Radar)`; }
+    else log.textContent = `STAND ${s.cs}: Ground Radar has no stand for this aircraft`;
+  } else {               // ask Ground Radar to auto-assign an arrival stand
+    const used = new Set(strips.map(x => x.stand).filter(Boolean));
+    s.stand = STANDS.find(v => !used.has(v) && !v.startsWith("GA")) || "";
+    cmd({type: "standAuto", callsign: s.cs});
+  }
+  render();
+}
+function openStand(s, r) {
+  panel.innerHTML = `<h2>${s.cs} · Stand</h2><div class="opts" style="grid-template-columns:repeat(5,1fr)">${STANDS.map(v =>
+    `<button data-st="${v}" class="${v === s.stand ? "cur" : ""}">${v}</button>`).join("")}</div>
+    <div class="row"><button data-st="">CLEAR</button></div><div class="sub">Auto: from the Ground Radar plugin when it assigns one</div>`;
+  panel.style.width = "260px";
+  panel.hidden = false; placePanel(r);
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    s.stand = b.dataset.st; cmd({type: "edit", callsign: s.cs, set: {stand: s.stand}});
+    panel.hidden = true; panel.style.width = ""; render();
+  };
+}
+
+// SSR: as in EuroScope's squawk menu.
+function openSsr(s, r) {
+  const main = () => {
+    panel.innerHTML = `<h2>${s.cs} · SSR ${s.sq || ""}</h2><div class="ssr-opts">
+      <button data-a="auto">AUTO ASSIGN<small>EuroScope picks a free code</small></button>
+      <button data-a="manual">MANUAL SET<small>Type a code</small></button>
+      <button data-a="vfr">VFR<small>Sets 7000</small></button></div>`;
+    placePanel(r);
+  };
+  const manual = () => {
+    panel.innerHTML = `<h2>${s.cs} · Manual SSR</h2><input id="pin" maxlength="4" inputmode="numeric" value="${esc(s.sq)}" aria-label="Squawk">
+      <div class="row"><button data-ok>Set</button><button data-back>Back</button></div><div class="sub" id="sqerr"></div>`;
+    placePanel(r); const i = panel.querySelector("input"); i.focus(); i.select();
+  };
+  const set = (o, sq) => { cmd({type: "squawk", callsign: s.cs, ...o}); if (sq) s.sq = s.xpdr = sq; panel.hidden = true; render(); };
+  panel.hidden = false; main();
+  panel.onclick = e => {
+    const b = e.target.closest("button"); if (!b) return;
+    e.stopPropagation();
+    if (b.dataset.a === "auto") return set({mode: "auto"}, String(Math.floor(Math.random() * 8 ** 4).toString(8)).padStart(4, "0"));
+    if (b.dataset.a === "vfr") return set({mode: "vfr"}, "7000");
+    if (b.dataset.a === "manual") return manual();
+    if (b.hasAttribute("data-back")) return main();
+    if (b.hasAttribute("data-ok")) {
+      const v = panel.querySelector("input").value.trim();
+      if (!/^[0-7]{4}$/.test(v)) { panel.querySelector("#sqerr").textContent = "Four digits, 0 to 7"; return; }
+      set({mode: "manual", code: v}, v);
+    }
+  };
+  panel.onkeydown = e => { if (e.key === "Enter" && panel.querySelector("[data-ok]")) panel.querySelector("[data-ok]").click(); if (e.key === "Escape") panel.hidden = true; };
+}
+
+// Wake turbulence timers: tap -> 2/3 MIN, tap -> countdown, 0 -> GO!, tap GO! -> options again.
+// Tapping anywhere else while the options or GO! show puts the timer back to "--"; a running countdown keeps going.
+// While a countdown runs, the options also offer RESET.
+const wtcPop = document.getElementById("wtcpop");
+const timers = [...document.querySelectorAll(".wtc")].map(el => ({el, end: 0, go: false}));
+let wtcOpen = null;
+const wtcIdle = t => { t.end = 0; t.go = false; };
+const wtcDraw = () => timers.forEach(t => {
+  const left = t.end ? Math.max(0, Math.ceil((t.end - Date.now()) / 1000)) : 0;
+  if (t.end && left === 0) { t.end = 0; t.go = true; }
+  t.el.classList.toggle("run", !!t.end); t.el.classList.toggle("go", t.go);
+  t.el.querySelector(".t").textContent = t.go ? "GO!" : t.end ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "--";
+});
+timers.forEach(t => t.el.addEventListener("click", e => {
+  e.stopPropagation();
+  wtcOpen = t;
+  wtcPop.querySelector("[data-reset]").hidden = !t.end;   // RESET only while a countdown runs
+  const r = t.el.getBoundingClientRect();
+  wtcPop.hidden = false;
+  wtcPop.style.left = Math.max(8, Math.min(innerWidth - wtcPop.offsetWidth - 8, r.left)) + "px";
+  wtcPop.style.top = (r.bottom + 4) + "px";
+}));
+wtcPop.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || !wtcOpen) return;
+  e.stopPropagation();
+  if (b.hasAttribute("data-reset")) wtcIdle(wtcOpen);
+  else { wtcOpen.go = false; wtcOpen.end = Date.now() + b.dataset.min * 60000; }
+  wtcOpen = null; wtcPop.hidden = true; wtcDraw();
+});
+document.addEventListener("click", () => {
+  if (wtcOpen) { if (!wtcOpen.end) wtcIdle(wtcOpen); wtcOpen = null; wtcPop.hidden = true; }   // a running countdown keeps going
+  timers.forEach(t => { if (t.go) wtcIdle(t); });
+  wtcDraw();
+});
+setInterval(wtcDraw, 250);
+
+// Clock (UTC) for the top bar.
+const utc = document.getElementById("utc");
+const histn = document.getElementById("histn");
+const BAYNAME = Object.fromEntries(BAYS);
+function openHistory() {
+  const list = strips.filter(s => s.hist).sort((a, b) => b.hist.localeCompare(a.hist));
+  fpdlg.innerHTML = `<div class="fp history" role="dialog" aria-label="History">
+    <div class="fp-head"><h2>HISTORY · RELEASED STRIPS</h2></div>
+    <div class="hist-list">${list.length ? list.map(s => `<div class="hist-item">${stripHtml(s)}
+      <div class="hist-side"><span>RELEASED ${s.hist}</span><span>${BAYNAME[s.k].toUpperCase()}</span><button data-back="${s.cs}">BACK TO BAY</button></div></div>`).join("")
+      : `<div class="empty">No released strips yet. Release a departure or arrival and it shows here.</div>`}</div>
+    <div class="fp-actions"><button data-close>CLOSE</button></div></div>`;
+  fpdlg.hidden = false;
+  fpdlg.querySelectorAll("[data-back]").forEach(b => b.onclick = () => {
+    const s = strips.find(x => x.cs === b.dataset.back); delete s.hist; render(); openHistory();
+  });
+}
+document.getElementById("clockbtn").onclick = openHistory;
+document.getElementById("wxbtn").onclick = () => {
+  fpdlg.innerHTML = `<div class="fp wxpanel" role="dialog" aria-label="Weather" style="width:min(560px,100%)">
+    <div class="fp-head"><h2>LKPR · WEATHER</h2></div>
+    <label>METAR</label><div class="full">LKPR 221830Z 24012KT 9999 FEW030 BKN045 06/01 Q1018 NOSIG</div>
+    <label style="margin-top:8px">ATIS K</label><div>PRAGUE INFORMATION K. RUNWAY IN USE 24. TRANSITION LEVEL 70.</div>
+    <div class="fp-actions"><button data-close>CLOSE</button></div></div>`;
+  fpdlg.hidden = false;
+};
+const tick = () => { utc.textContent = new Date().toISOString().slice(11, 19); };
+tick(); setInterval(tick, 1000);
+// 30 seconds after release, a strip moves to History (unless it was assumed again).
+const REL_MS = 30_000;   // .strips history 30 in EuroScope
+function relLeft(s) { const t = Math.max(0, Math.ceil((s.rel + REL_MS - Date.now()) / 1000)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); }
+setInterval(() => {
+  const due = strips.filter(s => s.rel && Date.now() >= s.rel + REL_MS);
+  due.forEach(s => { delete s.rel; s.hist = new Date().toISOString().slice(11, 16).replace(":", ""); });
+  if (strips.some(s => s.rel) || due.length) { if (!document.querySelector(".dragging")) render(); }
+}, 1000);
+
+const fpdlg = document.getElementById("fpdlg");
+function openFlightPlan(s) {
+  panel.hidden = true;
+  const f = (l, k, v, w) => `<div${w ? ` style="grid-column: span ${w}"` : ""}><label for="fp-${k}">${l}</label><input class="v" id="fp-${k}" data-k="${k}" value="${esc(v ?? "")}"></div>`;
+  const ro = (l, v) => `<div><label>${l}</label><div class="v ro">${esc(v ?? "")}</div></div>`;
+  const route = [s.k === "dep" ? s.sid : "", s.route, s.k === "arr" ? s.star : ""].filter(Boolean).join(" ");
+  fpdlg.innerHTML = `<div class="fp" role="dialog" aria-label="Flight plan ${s.cs}">
+    <div class="fp-head"><h2>FLIGHT PLAN · ${s.cs}</h2></div>
+    <div class="fp-row">${ro("CALLSIGN", s.cs)}${f("A/C TYPE", "aircraft", s.type + "/" + s.wake + "-SDE2E3FGIJ1RWY/LB1")}${f("RULES", "rules", s.rules)}${f("DEPART", "adep", s.adep)}${f("ARRIVE", "ades", s.ades)}${f("ALTERNATE", "altn", s.altn)}</div>
+    <div class="fp-row">${f("TAS", "tas", s.tas)}${f("RFL", "rfl", s.rfl < 100 ? "A" + String(s.rfl).padStart(3, "0") : "FL" + s.rfl)}${f("EOBT", "eobt", s.eobt)}${f("EET", "eet", s.eet)}${f("SQUAWK", "squawk", s.sq)}</div>
+    <div><label for="fp-route">ROUTE</label><textarea class="v box" id="fp-route" data-k="route">${esc(route)}</textarea></div>
+    <div style="margin-top:6px"><label for="fp-remarks">REMARKS</label><textarea class="v box" id="fp-remarks" data-k="remarks">${esc(s.rmk)}</textarea></div>
+    <div class="fp-actions"><button data-close>CANCEL</button><button data-amend class="primary">AMEND</button></div></div>`;
+  fpdlg.hidden = false;
+  const start = Object.fromEntries([...fpdlg.querySelectorAll("[data-k]")].map(el => [el.dataset.k, el.value]));
+  fpdlg.querySelector("[data-amend]").onclick = () => {
+    const changed = {};
+    fpdlg.querySelectorAll("[data-k]").forEach(el => { const v = el.value.toUpperCase().trim(); if (v !== start[el.dataset.k]) changed[el.dataset.k] = v; });
+    if (changed.remarks === undefined) delete changed.remarks;
+    cmd({type: "amend", callsign: s.cs, fp: changed});
+    if (changed.route !== undefined) s.route = changed.route;
+    if (changed.ades) s.ades = changed.ades;
+    if (changed.adep) s.adep = changed.adep;
+    if (changed.altn !== undefined) s.altn = changed.altn;
+    if (changed.remarks !== undefined) s.rmk = changed.remarks;
+    fpdlg.hidden = true; render();
+  };
+}
+fpdlg.addEventListener("click", e => { if (e.target === fpdlg || e.target.closest("[data-close]")) fpdlg.hidden = true; });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fpdlg.hidden = true; });
+
+// Reorder within a bay: grab a strip anywhere (also on a field) and move it up or down.
+// With a mouse the drag starts as soon as the pointer moves; a finger can also press and hold.
+// A drag never counts as a click on the field it started on.
+let hold = null, drag = null, press = null, dragged = false;
+board.addEventListener("pointerdown", e => {
+  const st = e.target.closest(".strip");
+  if (!st || e.button > 0) return;
+  press = {st, x: e.clientX, y: e.clientY};
+  if (!e.target.closest('.cs, [data-f="stand"]')) hold = setTimeout(startDrag, 300);   // the callsign's long press is the control menu
+});
+function startDrag() {
+  clearTimeout(hold); hold = null;
+  clearTimeout(csHold); csHold = null;
+  const st = press.st;
+  drag = {cs: st.dataset.cs, bay: st.closest(".bay").dataset.bay};
+  select(st.dataset.cs);
+  board.querySelector(`.strip[data-cs="${drag.cs}"]`).classList.add("dragging");
+}
+window.addEventListener("pointermove", e => {
+  if (!drag) {
+    if (!press || Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y) < 6) return;
+    startDrag();
+  }
+  e.preventDefault();
+  // The held strip jumps into whichever slot the pointer is over.
+  const sibs = [...board.querySelectorAll(`.bay[data-bay="${drag.bay}"] .strip`)].filter(x => x.dataset.cs !== drag.cs);
+  const over = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY > r.top && e.clientY < r.bottom; });
+  if (!over) return;
+  const a = strips.findIndex(x => x.cs === drag.cs);
+  const [m] = strips.splice(a, 1);
+  strips.splice(strips.findIndex(x => x.cs === over.dataset.cs) + (e.clientY > over.getBoundingClientRect().top + over.offsetHeight / 2 ? 1 : 0), 0, m);
+  render();
+  board.querySelector(`.strip[data-cs="${drag.cs}"]`).classList.add("dragging");
+});
+const endDrag = () => {
+  clearTimeout(hold); hold = null; press = null;
+  if (!drag) return;
+  const bay = drag.bay;
+  const order = strips.filter(x => inBay(x, bay)).map(x => x.cs);
+  cmd({type: "reorder", bay: {dep: "departures", arr: "arrivals", over: "overflying", oth: "other"}[bay], callsigns: order});
+  drag = null; render();
+  dragged = true; setTimeout(() => { dragged = false; }, 0);
+};
+board.addEventListener("click", e => { if (dragged) { dragged = false; e.stopPropagation(); e.preventDefault(); } }, true);
+window.addEventListener("pointerup", endDrag);
+window.addEventListener("pointercancel", endDrag);
+board.addEventListener("contextmenu", e => {
+  e.preventDefault();
+  // Right-click STAND: pick a stand by hand.
+  const sf = e.target.closest('[data-f="stand"]');
+  if (sf) { clearTimeout(hold); hold = null; const s = strips.find(x => x.cs === sf.closest(".strip").dataset.cs); select(s.cs); openStand(s, sf.getBoundingClientRect()); return; }
+  // In EuroScope: right-click the callsign for the assume / transfer menu.
+  const cs = e.target.closest(".cs"); if (design !== 3 || !cs) return;
+  clearTimeout(csHold); csHold = null;
+  const s = strips.find(x => x.cs === cs.closest(".strip").dataset.cs);
+  select(s.cs); openControl(s, cs.getBoundingClientRect());
+});
+
+// Long press on the callsign: assume / release / transfer popup.
+let csHold = null, csLong = false;
+board.addEventListener("pointerdown", e => {
+  const cs = e.target.closest('.cs, [data-f="stand"]'); if (!cs) return;
+  csLong = false;
+  csHold = setTimeout(() => {
+    csLong = true;
+    const st = cs.closest(".strip"), s = strips.find(x => x.cs === st.dataset.cs);
+    select(s.cs);
+    if (cs.dataset.f === "stand") openStand(s, cs.getBoundingClientRect());   // long press on STAND = pick by hand
+    else openControl(s, cs.getBoundingClientRect());
+  }, 500);
+});
+["pointerup", "pointercancel", "pointerleave"].forEach(t => board.addEventListener(t, () => { clearTimeout(csHold); csHold = null; }));
+
+board.addEventListener("click", e => {
+  const el = e.target.closest(".edit");
+  if (!el) return;
+  e.stopPropagation();
+  if (el.matches('.cs, [data-f="stand"]') && csLong) { csLong = false; return; }   // the long press already opened the popup
+  openPanel(el);
+});
+board.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".edit")) { e.preventDefault(); openPanel(e.target); }
+});
+document.addEventListener("click", e => { if (!panel.contains(e.target) && !e.target.closest(".edit")) panel.hidden = true; });
+
+// ---- In EuroScope: floating windows. Move by the title bar, resize by the corner, fold with –.
+// The plugin keeps the positions in EuroScope's settings; here they stay in this browser.
+const esdesk = $("#esdesk"), barwin = $("#barwin"), topbar = document.querySelector(".topbar");
+const topHome = document.createComment("topbar"); topbar.before(topHome);
+const boardHome = document.createComment("board"); board.before(boardHome);
+let geom = null, zTop = 10;
+try { geom = JSON.parse(localStorage.getItem("esgeom")); } catch (e) {}
+const saveGeom = () => { try { localStorage.setItem("esgeom", JSON.stringify(geom)); } catch (e) {} };
+function defGeom() {
+  const W = esdesk.clientWidth, H = esdesk.clientHeight, top = 30, bot = 30;
+  if (W < 760) {
+    const h = (H - top - 84 - bot) / 3;
+    return {bar: {x: 6, y: top, w: W - 12}, dep: {x: 6, y: top + 80, w: W - 12, h: h - 4}, arr: {x: 6, y: top + 80 + h + 2, w: W - 12, h: h - 4}, oth: {x: 6, y: top + 80 + 2 * h + 4, w: W - 12, h: h - 4}};
+  }
+  const w = Math.max(300, Math.min(520, (W - 40) / 3)), h = H - top - 84 - bot;
+  return {bar: {x: 10, y: top, w: Math.min(760, W - 20)}, dep: {x: 10, y: top + 82, w, h}, arr: {x: 20 + w, y: top + 82, w, h}, oth: {x: W - w - 10, y: top + 82, w, h}};
+}
+function clampGeom() {
+  const W = esdesk.clientWidth, H = esdesk.clientHeight;
+  for (const g of Object.values(geom)) {
+    g.w = Math.max(Math.min(g.w, W), 300);
+    if (g.h) g.h = Math.max(Math.min(g.h, H - 44), 120);
+    g.x = Math.max(Math.min(g.x, W - 80), Math.min(0, W - g.w));
+    g.y = Math.max(Math.min(g.y, H - 50), 22);
+  }
+}
+const geomStyle = g => `left:${g.x}px;top:${g.y}px;width:${g.w}px;${g.h && !g.min ? `height:${g.h}px;` : ""}z-index:${g.z || 3}`;
+const winEl = id => id === "bar" ? barwin : board.querySelector(`.bay[data-bay="${id}"]`);
+function applyBar() { barwin.style.cssText = geomStyle(geom.bar); barwin.classList.toggle("min", !!geom.bar.min); barwin.querySelector("[data-fold]").textContent = geom.bar.min ? "▢" : "–"; }
+function esMode(on) {
+  document.body.classList.toggle("es", on);
+  esdesk.hidden = !on;
+  if (on) {
+    esdesk.append(board);
+    barwin.querySelector(".barbody").append(topbar);
+    const fresh = !geom || !geom.dep || !geom.arr || !geom.bar;
+    if (fresh) geom = defGeom();
+    else if (!geom.oth) geom.oth = {...defGeom().oth, y: geom.dep.y, h: geom.dep.h};   // OTHERS is new: add it next to the others
+    clampGeom(); applyBar();
+    if (fresh) {   // bays start just under the strip bar, whatever height it wrapped to
+      const y = geom.bar.y + barwin.offsetHeight + 8, H = esdesk.clientHeight - 30;
+      if (esdesk.clientWidth < 760) { const h = (H - y) / 3 - 4; geom.dep.y = y; geom.arr.y = y + h + 6; geom.oth.y = y + 2 * (h + 6); geom.dep.h = geom.arr.h = geom.oth.h = h; }
+      else { geom.dep.y = geom.arr.y = geom.oth.y = y; geom.dep.h = geom.arr.h = geom.oth.h = H - y - 6; }
+    }
+  } else { boardHome.after(board); topHome.after(topbar); }
+}
+let win = null;
+esdesk.addEventListener("pointerdown", e => {
+  const w = e.target.closest(".eswin");
+  if (w) { const id = w.id === "barwin" ? "bar" : w.dataset.bay; geom[id].z = ++zTop; w.style.zIndex = zTop; }
+  if (e.target.closest("button")) return;
+  const t = e.target.closest("[data-move], [data-resize]"); if (!t) return;
+  const id = t.dataset.move || t.dataset.resize;
+  win = {id, size: !!t.dataset.resize, sx: e.clientX, sy: e.clientY, g0: {...geom[id], h: geom[id].h || winEl(id).offsetHeight}};
+  e.preventDefault();
+});
+window.addEventListener("pointermove", e => {
+  if (!win) return;
+  const g = geom[win.id], dx = e.clientX - win.sx, dy = e.clientY - win.sy;
+  if (win.size) { g.w = win.g0.w + dx; if (win.id !== "bar") g.h = win.g0.h + dy; }
+  else { g.x = win.g0.x + dx; g.y = win.g0.y + dy; }
+  clampGeom();
+  const el = winEl(win.id); if (el) el.style.cssText = geomStyle(g);
+});
+const endWin = () => { if (win) { win = null; saveGeom(); } };
+window.addEventListener("pointerup", endWin);
+window.addEventListener("pointercancel", endWin);
+esdesk.addEventListener("click", e => {
+  const b = e.target.closest("[data-fold]"); if (!b) return;
+  e.stopPropagation();
+  const g = geom[b.dataset.fold]; g.min = !g.min; saveGeom();
+  if (b.dataset.fold === "bar") applyBar(); else render();
+});
+esdesk.addEventListener("dblclick", e => { const t = e.target.closest("[data-move]"); if (t && !e.target.closest("button")) t.querySelector("[data-fold]").click(); });
+window.addEventListener("resize", () => { if (design === 3) { clampGeom(); applyBar(); render(); } });
+
+setDesign(design);
+</script>
+
+</body></html>

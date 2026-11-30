@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EC Strips Manual</title>
+<style>body{margin:0}img{max-width:100%}</style>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: a single reading column with a sticky section bar; every strip is a faithful replica drawn on the real bay colour, with numbered callouts linked to a legend below it. */
+:root {
+  --bg: #eceff4; --paper: #ffffff; --ink: #141a26; --muted: #556072; --line: #d3d9e2; --soft: #f5f7fa;
+  --dep: #c46a17; --arr: #1b84ab; --oth: #7a5fae; --accent: #c46a17;
+  --code-bg: #e3e8ef;
+  /* the strip world: fixed, same in both themes, as in EuroScope */
+  --bay: #5f6773; --s-pink: #f2b3c9; --s-white: #d5d9df; --s-green: #74c480; --s-grey: #979ea8; --s-blue: #5fb6e8;
+  --s-yellow: #f4d64a; --s-ink: #101521; --s-line: #555555; --s-head: #c9d1dc; --s-btn: #c3ccd9; --s-orange: #f2a25c; --s-cyan: #5fc3e4;
+  --bar-bg: #10142b; --bar-title: #2c3560; --bar-ui: #e7ebf2; --bar-muted: #aab3c8;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1219; --paper: #161c27; --ink: #e6eaf1; --muted: #98a2b4; --line: #283041; --soft: #1b2230;
+  --dep: #f2a25c; --arr: #5fc3e4; --oth: #b9a2e0; --accent: #f2a25c; --code-bg: #222a3a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1219; --paper: #161c27; --ink: #e6eaf1; --muted: #98a2b4; --line: #283041; --soft: #1b2230;
+  --dep: #f2a25c; --arr: #5fc3e4; --oth: #b9a2e0; --accent: #f2a25c; --code-bg: #222a3a; color-scheme: dark }
+
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 64px }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--sans); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--paper) }
+.wrap { max-width: 980px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; line-height: 1.05; margin: 0 }
+h2 { font-size: clamp(30px, 5vw, 42px); font-weight: 700; letter-spacing: .01em; text-transform: uppercase }
+h3 { font-size: 22px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase }
+p { margin: 0; max-width: 68ch }
+a { color: var(--accent) }
+code, kbd { font-family: var(--mono); font-size: .88em; background: var(--code-bg); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere }
+p a, li a { overflow-wrap: anywhere }
+td code { white-space: nowrap }
+.eyebrow { font: 600 12px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+
+/* hero */
+.hero { background: var(--paper); border-bottom: 1px solid var(--line); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 40px); padding-bottom: 36px }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 36px; align-items: center }
+.hero h1 { font-size: clamp(44px, 8vw, 76px); font-weight: 700; text-transform: uppercase; letter-spacing: -.005em }
+.hero h1 span { color: var(--accent) }
+.hero .lead { margin-top: 14px; font-size: 17px; color: var(--muted) }
+.hero .meta { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px }
+.pill { font: 500 12px/1 var(--sans); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: var(--soft) }
+@media (max-width: 820px) { .hero .wrap { grid-template-columns: minmax(0, 1fr) } }
+
+/* section bar */
+nav.toc { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line) }
+nav.toc .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 9px; scrollbar-width: none }
+nav.toc a { flex: none; text-decoration: none; color: var(--muted); font: 600 13px/1 var(--sans); padding: 8px 11px; border-radius: 6px; letter-spacing: .02em }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--soft); color: var(--ink); outline: none }
+nav.toc a.dep { color: var(--dep) } nav.toc a.arr { color: var(--arr) } nav.toc a.oth { color: var(--oth) }
+
+section { padding-block: 56px 8px }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 18px; flex-wrap: wrap }
+.sec-head .tag { font: 700 13px/1 var(--mono); padding: 5px 8px; border-radius: 4px; color: var(--paper); background: var(--ink) }
+.sec-dep .tag { background: var(--dep) } .sec-arr .tag { background: var(--arr) } .sec-oth .tag { background: var(--oth) }
+.sec-dep h2 { color: var(--dep) } .sec-arr h2 { color: var(--arr) } .sec-oth h2 { color: var(--oth) }
+.intro { color: var(--muted); margin-bottom: 22px }
+.stack { display: grid; gap: 18px }
+
+/* cards & steps */
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 22px }
+ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 14px }
+ol.steps > li { counter-increment: s; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: start }
+ol.steps > li::before { content: counter(s); font: 700 18px/34px var(--display); width: 34px; height: 34px; text-align: center; border-radius: 50%; background: var(--ink); color: var(--paper) }
+ol.steps li strong { display: block; font-weight: 600; margin-bottom: 2px }
+ol.steps li p { color: var(--muted) }
+.path { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; font: 500 13px/1 var(--sans); margin-top: 6px }
+.path span { background: var(--code-bg); padding: 5px 8px; border-radius: 4px }
+.path i { font-style: normal; color: var(--muted) }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px }
+@media (max-width: 760px) { .two { grid-template-columns: minmax(0, 1fr) } }
+.note { border-left: 3px solid var(--accent); background: var(--soft); padding: 12px 14px; border-radius: 0 8px 8px 0; color: var(--muted); font-size: 14px }
+.note b { color: var(--ink) }
+
+/* ---------- strip replicas ---------- */
+.bay { background: var(--bay); border-radius: 6px; padding: 18px 12px 12px; overflow-x: auto; display: grid; gap: 8px; justify-content: start }
+.strip { position: relative; display: grid; width: 660px; height: 78px; background: var(--c, var(--s-pink)); color: var(--s-ink);
+  border: 1px solid #222; font: 500 14px/1.1 var(--mono); grid-template-rows: 76px; grid-template-columns: 30px 98px minmax(0, 1fr) 104px 96px }
+.strip.arr { grid-template-columns: 30px 76px minmax(0, 1fr) 104px 104px }
+.strip.oth { grid-template-columns: 30px 98px minmax(0, 1fr) 140px }
+.strip.indent { margin-left: 22px; width: 638px }
+.strip.sel { outline: 2px solid #3b4352; outline-offset: 2px }
+.strip > .c { position: relative; border-right: 1px solid var(--s-line); display: flex; flex-direction: column; justify-content: space-between; padding: 4px 6px; min-width: 0 }
+.strip > .c:last-child { border-right: 0 }
+.grip { padding: 0 !important }
+.grip svg { width: 100%; height: 76px; display: block }
+.t-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 4px }
+.et { background: var(--s-yellow); font-weight: 800; padding: 1px 3px }
+.big { font-size: 21px; font-weight: 800; line-height: 1 }
+.dim { color: #555 }
+.mid { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 1.25fr 1fr 1fr; padding: 3px 8px !important; align-items: center; text-align: center }
+.mid > * { position: relative; min-width: 0; white-space: nowrap }
+.cs { grid-column: 1 / 4; font-size: 24px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: center; align-items: baseline; gap: 6px }
+.cs .ho { font-size: 12px; font-weight: 700 }
+.cs .me { background: var(--s-yellow); padding: 0 3px }
+.sq-bad { background: var(--s-yellow); padding: 0 3px }
+.ctr { text-align: center; position: relative }
+.bold { font-weight: 800 }
+.half { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; text-align: center; margin: 0 -6px; padding: 0 4px }
+.half.yel { background: var(--s-yellow) }
+.half + .half { border-top: 0 }
+
+/* callout badges */
+.n { position: absolute; z-index: 3; top: -9px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--s-ink); color: #fff;
+  font: 700 10.5px/18px var(--sans); text-align: center; box-shadow: 0 0 0 2px var(--bay); pointer-events: none }
+.mid .n { top: -7px; right: 0 }
+[data-k] { transition: box-shadow .15s }
+[data-k].hl { box-shadow: inset 0 0 0 2px #ff5a1f, 0 0 0 2px #ff5a1f; z-index: 2 }
+.n.hl, .legend li.hl .num { background: #ff5a1f; box-shadow: none }
+
+/* legend */
+.legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px }
+@media (max-width: 760px) { .legend { grid-template-columns: minmax(0, 1fr) } }
+.legend li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; padding: 12px 6px; border-top: 1px solid var(--line); border-radius: 6px; outline: none; cursor: default }
+.legend li.hl, .legend li:focus-visible { background: var(--soft) }
+.legend .num { width: 24px; height: 24px; border-radius: 12px; background: var(--ink); color: var(--paper); font: 700 12px/24px var(--sans); text-align: center; margin-top: 1px }
+.legend .name { font-weight: 600 }
+.legend .name small { font: 500 12px var(--mono); color: var(--muted); margin-left: 6px }
+.legend .desc { color: var(--muted); font-size: 14px; margin-top: 2px }
+.acts { display: flex; flex-direction: column; gap: 4px; margin-top: 7px }
+.act { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; font-size: 14px; align-items: start }
+.act .k { display: inline-flex; align-items: center; gap: 5px; font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--ink); background: var(--code-bg); padding: 4px 6px; border-radius: 4px; justify-self: start }
+.act .k svg { width: 10px; height: 14px; flex: none }
+
+/* window title bar replica */
+.titlebar { width: 660px; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 5px 0 10px; background: var(--s-head); color: var(--s-ink); font: 700 13px/1 var(--sans); border: 1px solid #0d1118; position: relative }
+.titlebar .grow { flex: 1 }
+.titlebar .b { position: relative; border: 1px solid #5d6a80; padding: 5px 8px; font: 700 11px/1 var(--mono) }
+.titlebar .b.on { background: #3b4352; color: #e7ebf2; border-color: var(--s-ink) }
+.titlebar .cnt { font: 700 13px/1 var(--mono); margin-right: 6px }
+
+/* popup replicas */
+.pops { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start }
+.pop { width: 260px; background: var(--s-head); color: var(--s-ink); border: 2px solid var(--s-ink); padding: 8px; font: 700 12px/1.2 var(--mono) }
+.pop .pt { font: 700 12px/1 var(--sans); margin-bottom: 8px }
+.pop .lbl { font: 700 11px/1 var(--mono); margin: 8px 0 5px; color: #2a3140 }
+.pop .grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: 3px }
+.pop .btn { background: var(--s-btn); border: 1px solid #6e7c92; padding: 7px 4px; text-align: center }
+.pop .btn.cur { background: var(--s-orange) }
+.pop .btn.cy { background: var(--s-cyan); text-align: left; padding-left: 8px }
+.pop .btn.big { font-size: 17px; padding: 10px 4px }
+.pop .btn.wide { grid-column: 1 / -1 }
+.pop .btn.fit { background: #ffe38f }
+.pop .btn small { display: block; font: 600 9px/1.2 var(--sans); color: #5b6478; margin-top: 2px }
+.pop .txt { font: 600 11.5px/1.35 var(--sans) }
+.pop-cap { font-size: 13px; color: var(--muted); margin-top: 6px; max-width: 260px }
+
+/* colours */
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px }
+.sw { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: center; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px }
+.sw i { height: 34px; border-radius: 3px; border: 1px solid #222; background: var(--c) }
+.sw b { display: block; font-weight: 600; font-size: 14px }
+.sw span { font-size: 13px; color: var(--muted); line-height: 1.4; display: block }
+
+/* strip bar replica */
+.sbar .row > div { position: relative }
+.sbar { position: relative; width: 700px; background: var(--bar-bg); color: var(--bar-ui); border: 1px solid #0d1118; font-family: var(--mono) }
+.sbar .tt { background: var(--bar-title); font: 700 12px/26px var(--sans); padding: 0 10px; display: flex; justify-content: space-between }
+.sbar .row { display: flex; align-items: center; gap: 18px; padding: 10px 12px 12px }
+.sbar .clock { font-size: 25px; font-weight: 800; position: relative }
+.sbar .utc { font: 700 10px var(--sans); color: var(--bar-muted); margin-left: 4px }
+.sbar .hist { position: relative; font: 700 10px/1 var(--sans); background: var(--bar-muted); color: var(--bar-bg); padding: 5px 6px; margin-left: 6px }
+.sbar .wx { position: relative; font-size: 18px; font-weight: 700; display: flex; gap: 8px; white-space: nowrap }
+.sbar .wx .o { color: var(--s-orange) } .sbar .wx .m { color: var(--bar-muted) }
+.sbar .tm { position: relative; width: 60px; height: 32px; border: 1px solid #3a4475; background: #1b2142; display: grid; place-items: center; font-size: 17px; font-weight: 800 }
+.sbar .tm.run { border-color: var(--s-orange); color: var(--s-orange) }
+.sbar .tm.go { background: #3fae5a; border-color: #3fae5a; color: #0b1a10 }
+.sbar .n { box-shadow: 0 0 0 2px var(--bar-bg) }
+.sbar-wrap { background: transparent; padding: 14px 0 4px; overflow-x: auto }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper) }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14px }
+th, td { text-align: left; padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: top }
+thead th { border-top: 0; font: 600 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: var(--soft) }
+td:first-child { white-space: nowrap }
+td .def { color: var(--muted); font-size: 13px }
+
+.mouse-key { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 14px; color: var(--muted) }
+.mouse-key span { display: inline-flex; align-items: center; gap: 7px }
+.mouse-key svg { width: 12px; height: 17px }
+
+footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
+</style>
+</head>
+<body>
+
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="mL" viewBox="0 0 10 14"><rect x=".6" y=".6" width="8.8" height="12.8" rx="4.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5 .6 A4.4 4.4 0 0 0 .6 5 V6 H5 Z" fill="currentColor"/><line x1="5" y1=".6" x2="5" y2="6" stroke="currentColor" stroke-width="1"/><line x1=".6" y1="6" x2="9.4" y2="6" stroke="currentColor" stroke-width="1"/></symbol>
+    <symbol id="mR" viewBox="0 0 10 14"><rect x=".6" y=".6" width="8.8" height="12.8" rx="4.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M5 .6 A4.4 4.4 0 0 1 9.4 5 V6 H5 Z" fill="currentColor"/><line x1="5" y1=".6" x2="5" y2="6" stroke="currentColor" stroke-width="1"/><line x1=".6" y1="6" x2="9.4" y2="6" stroke="currentColor" stroke-width="1"/></symbol>
+    <symbol id="mD" viewBox="0 0 10 14"><rect x=".6" y=".6" width="8.8" height="12.8" rx="4.4" fill="none" stroke="currentColor" stroke-width="1.2"/><line x1="5" y1=".6" x2="5" y2="6" stroke="currentColor" stroke-width="1"/><line x1=".6" y1="6" x2="9.4" y2="6" stroke="currentColor" stroke-width="1"/><path d="M5 7.6 L6.8 9.6 H3.2 Z M5 12.4 L6.8 10.4 H3.2 Z" fill="currentColor"/></symbol>
+    <symbol id="triUp" viewBox="0 0 30 78" preserveAspectRatio="none"><polygon points="15,0 30,78 0,78" fill="#111"/></symbol>
+    <symbol id="triDown" viewBox="0 0 30 78" preserveAspectRatio="none"><polygon points="0,0 30,0 15,78" fill="#111"/></symbol>
+    <symbol id="dia" viewBox="0 0 30 78" preserveAspectRatio="none"><polygon points="15,0 24.4,39 15,78 5.6,39" fill="#111"/></symbol>
+  </defs>
+</svg>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">User manual · EuroScope plugin</div>
+      <h1>EC <span>Strips</span></h1>
+      <p class="lead">Electronic flight strips in the EC 2000 style, floating above your EuroScope radar. Every edit you make on a strip goes straight into EuroScope and from there to VATSIM.</p>
+      <div class="meta"><span class="pill">Plugin 0.1.121 and later</span><span class="pill">Windows · EuroScope 3.2+</span><span class="pill">Written for TWR</span></div>
+    </div>
+    <div class="bay" aria-label="Example of the three strip types">
+      <div class="strip" style="--c:var(--s-white)">
+        <div class="c grip"><svg><use href="#triUp"/></svg></div>
+        <div class="c"><span>EOBT</span><span>1845</span><div class="t-row"><span></span><span class="big">050</span></div></div>
+        <div class="c mid"><div class="cs">RYR4CR</div><div>I</div><div></div><div></div><div>2341</div><div>370</div><div>B738</div><div>M</div><div>LZIB</div><div>EGSS</div></div>
+        <div class="c"><span class="ctr bold">NIT2M</span><span class="ctr">12</span><span class="ctr big">22</span></div>
+        <div class="c"><div class="half"></div><div class="half yel">TAXI</div></div>
+      </div>
+      <div class="strip arr">
+        <div class="c grip"><svg><use href="#triDown"/></svg></div>
+        <div class="c"><span>ETA</span><span>1912</span><span></span></div>
+        <div class="c mid"><div class="cs">WZZ3TB</div><div>I</div><div></div><div></div><div>4612</div><div>360</div><div>A320</div><div>M</div><div>EPGD</div><div>LZIB</div></div>
+        <div class="c"><span class="ctr bold">FF22</span><span class="ctr bold">1907</span><span class="ctr big">22</span></div>
+        <div class="c"><span class="ctr bold">XOMBA2M</span><span class="ctr dim">STAND</span><span></span></div>
+      </div>
+      <div class="strip oth">
+        <div class="c grip"><svg><use href="#dia"/></svg></div>
+        <div class="c"><span>EST</span><span>1850</span><div class="t-row"><span></span><span class="dim">CFL</span></div></div>
+        <div class="c mid"><div class="cs">OKCHB</div><div>V</div><div></div><div></div><div>7000</div><div>A035</div><div>C172</div><div>L</div><div>LKTB</div><div>LHBP</div></div>
+        <div class="c"><div class="half">VIA SRT</div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#install">Install</a>
+    <a href="#setup">Set up EuroScope</a>
+    <a href="#windows">Windows</a>
+    <a href="#colours">Colours</a>
+    <a href="#control">Control menu</a>
+    <a href="#departures" class="dep">Departures</a>
+    <a href="#arrivals" class="arr">Arrivals</a>
+    <a href="#others" class="oth">Others</a>
+    <a href="#stripbar">Strip bar</a>
+    <a href="#commands">Commands</a>
+    <a href="#trouble">Troubleshooting</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- ================= INSTALL ================= -->
+<section id="install">
+  <div class="sec-head"><span class="tag">1</span><h2>Install</h2></div>
+  <p class="intro">You download the plugin from the project's page on GitHub. Each new version is listed there with its files, and you only need two of them.</p>
+  <div class="card">
+    <ol class="steps">
+      <li><div><strong>Open the Releases page</strong><p>Go to <a href="https://github.com/bsz2jax8/euroscope_strip/releases" target="_blank" rel="noopener">github.com/bsz2jax8/euroscope_strip/releases</a> (sign in to GitHub first, the repository is private). The newest one, <em>EC Strips 0.1.xxx</em>, is at the top.</p></div></li>
+      <li><div><strong>Download two files from Assets</strong><p><code>ECStrips.dll</code> (the plugin) and <code>ECStrips_Airports.txt</code> (city and country names for 22,000 airports). Skip the <code>.apk</code>, that is the tablet app.</p></div></li>
+      <li><div><strong>Put both files in one folder</strong><p>For example <code>Documents\EuroScope\Plugins\ECStrips\</code>. The airports file must sit next to the DLL. If Windows marks the DLL as downloaded, right-click it, open Properties and tick <b>Unblock</b>.</p></div></li>
+    </ol>
+  </div>
+  <div class="note" style="margin-top:16px"><b>Updating:</b> unload the plugin (or close EuroScope), replace both files with the ones from the newest release, then load it again. Your settings and window positions are kept.</div>
+</section>
+
+<!-- ================= SETUP ================= -->
+<section id="setup">
+  <div class="sec-head"><span class="tag">2</span><h2>Set up EuroScope</h2></div>
+  <div class="two">
+    <div class="card">
+      <h3 style="margin-bottom:14px">Load the plugin</h3>
+      <ol class="steps">
+        <li><div><strong>Open the plug-in dialog</strong><div class="path"><span>OTHER SET</span><i>›</i><span>Plug-ins…</span><i>›</i><span>Load</span></div><p style="margin-top:6px">Pick <code>ECStrips.dll</code>. A <em>Strips</em> message appears in the message area.</p></div></li>
+        <li><div><strong>Allow it to draw</strong><p>In the same dialog select <b>EC Strips</b> and add your display type under <b>Allowed to draw on</b>. Without it the strips cannot open EuroScope's flight plan dialog or set the clearance flag.</p></div></li>
+        <li><div><strong>Open the strips</strong><p>Type <code>.strips show</code> in the command line. Four windows appear. Next time they open by themselves.</p></div></li>
+        <li><div><strong>Keep it</strong><p>Save your profile so EuroScope loads the plugin next time. When EuroScope closes and asks to save plugin settings, answer <b>Yes</b>: that is where window positions are stored.</p></div></li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:14px">Set up the strips</h3>
+      <ol class="steps">
+        <li><div><strong>Airports</strong><p>By default the board follows the airports with an active runway in EuroScope's runway dialog. To fix the list, type <code>.strips apt LZIB</code>. An empty <code>.strips apt</code> goes back to active runways.</p></div></li>
+        <li><div><strong>Stands (Ground Radar)</strong><p>The STAND fields use Ground Radar's <code>GRpluginStands.txt</code>. It is found on its own when it is near the plugin, otherwise type <code>.strips grp C:\path\to\GroundRadar</code>.</p></div></li>
+        <li><div><strong>Airline names</strong><p>For the spoken callsign in the info popup, point to the folder with <code>ICAO_Airlines.txt</code> (it comes with your sector package): <code>.strips icao C:\path\to\folder</code>.</p></div></li>
+        <li><div><strong>Squawks</strong><p>AUTO ASSIGN uses the CCAMS plugin, so keep CCAMS loaded.</p></div></li>
+      </ol>
+    </div>
+  </div>
+  <div class="note" style="margin-top:16px"><b>Which flights get a strip.</b> Departures from your airports until 30 nm from the field. Arrivals to your airports inside the arrival range (60 nm unless you change it). Overflights inside <code>.strips over</code> range (30 nm): IFR ones only when they are in or will enter your active sectors, VFR ones always. Anything you track gets a strip too. When you disconnect from the network all strips and the history are cleared.</div>
+</section>
+
+<!-- ================= WINDOWS ================= -->
+<section id="windows">
+  <div class="sec-head"><span class="tag">3</span><h2>The windows</h2></div>
+  <p class="intro">Four windows float above EuroScope: <b>Departures</b>, <b>Arrivals</b>, <b>Others</b> and the <b>Strip bar</b>. They are separate from the radar, so you can move them to a second monitor. EuroScope keeps the keyboard while you click strips.</p>
+  <div class="card stack">
+    <div class="bay" style="padding-top:22px" data-group="win">
+      <div class="titlebar">DEPARTURES <span class="grow"></span><span class="cnt">5</span>
+        <span class="b" data-k="w1">STAND<b class="n">1</b></span>
+        <span class="b" data-k="w2">↕ TIME<b class="n">2</b></span>
+        <span class="b" data-k="w3">–<b class="n">3</b></span></div>
+      <div class="titlebar" style="margin-top:6px">ARRIVALS <span class="grow"></span><span class="cnt">3</span>
+        <span class="b" data-k="w4">60 NM<b class="n">4</b></span>
+        <span class="b on" data-k="w2b">↕ TIME</span>
+        <span class="b">–</span></div>
+    </div>
+    <ul class="legend" data-group="win">
+      <li data-k="w1" tabindex="0"><span class="num">1</span><div><div class="name">STAND <small>Departures only</small></div><div class="desc">Fills the stand of every departure strip that has none, from where each aircraft is parked (Ground Radar). Strips that already have a stand keep it.</div></div></li>
+      <li data-k="w2" tabindex="0"><span class="num">2</span><div><div class="name">↕ TIME <small>Departures, Arrivals</small></div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Sort the bay once by time: ET if set, else EOBT or ETA. Earliest on top.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Automatic sorting on or off. When on, the button turns dark (as in Arrivals above) and the bay stays in time order.</span></div></div></div></li>
+      <li data-k="w3" tabindex="0"><span class="num">3</span><div><div class="name">Fold</div><div class="desc">Folds the window to its title bar, click again (□) to open. Double-clicking the title does the same.</div></div></li>
+      <li data-k="w4" tabindex="0"><span class="num">4</span><div><div class="name">Arrival range <small>Arrivals only</small></div><div class="desc">How far out arrivals are shown. Pick 20 to 500 NM, or type a number and press SET.</div></div></li>
+    </ul>
+    <div class="mouse-key">
+      <span><b style="color:var(--ink)">Move</b> drag the title bar</span>
+      <span><b style="color:var(--ink)">Resize</b> drag an edge or the bottom-right corner</span>
+      <span><b style="color:var(--ink)">Scroll</b> mouse wheel</span>
+      <span><svg><use href="#mD"/></svg><b style="color:var(--ink)">Reorder</b> press a strip and drag it up or down</span>
+      <span><b style="color:var(--ink)">Count</b> the number next to the buttons is how many strips the bay holds</span>
+    </div>
+  </div>
+  <div class="note" style="margin-top:16px"><b>Selecting.</b> Any click on a strip selects it (green) and selects the aircraft in EuroScope. It works the other way too: click an aircraft on the radar and its strip turns green and scrolls into view. In popups, <kbd>Esc</kbd> closes, the wheel or <kbd>PgUp</kbd>/<kbd>PgDn</kbd> scrolls long lists, and a click outside closes them.</div>
+</section>
+
+<!-- ================= COLOURS ================= -->
+<section id="colours">
+  <div class="sec-head"><span class="tag">4</span><h2>Strip colours</h2></div>
+  <p class="intro">The colour of a strip tells you who has the flight. Yellow marks always point at something that needs a look.</p>
+  <div class="swatches">
+    <div class="sw"><i style="--c:var(--s-pink)"></i><div><b>Pink</b><span>Not tracked by you.</span></div></div>
+    <div class="sw"><i style="--c:var(--s-white)"></i><div><b>White</b><span>Assumed: you track it.</span></div></div>
+    <div class="sw"><i style="--c:var(--s-green)"></i><div><b>Green</b><span>Selected (the ASEL aircraft).</span></div></div>
+    <div class="sw"><i style="--c:var(--s-grey)"></i><div><b>Grey</b><span>Released or forgotten. Sinks to the bottom, then moves to History.</span></div></div>
+    <div class="sw"><i style="--c:var(--s-blue)"></i><div><b>Blue</b><span>Arrival known only from VATSIM data, not yet in EuroScope's range.</span></div></div>
+    <div class="sw"><i style="--c:var(--s-yellow)"></i><div><b>Yellow mark</b><span>ET set, handoff offered to you, wrong squawk, LAND note, or a ground status.</span></div></div>
+  </div>
+  <div class="note" style="margin-top:16px"><b>Released strips</b> stay grey for 30 seconds (change with <code>.strips history 30</code>), then go to History. Click the clock in the Strip bar to bring one back.</div>
+</section>
+
+<!-- ================= CONTROL MENU ================= -->
+<section id="control">
+  <div class="sec-head"><span class="tag">5</span><h2>Control menu</h2></div>
+  <p class="intro">Right-click a strip (the callsign is the natural place) to open its control menu. It works the same in all three bays. Only the time box and STAND have their own right-click, described in each section.</p>
+  <div class="card">
+    <div class="pops">
+      <div>
+        <div class="pop">
+          <div class="pt">RYR4CR · CONTROL</div>
+          <div class="txt">Tracked by you</div>
+          <div class="grid" style="margin-top:8px">
+            <div class="btn wide">RELEASE</div>
+            <div class="btn wide">FORGET</div>
+          </div>
+          <div class="lbl">TRANSFER TO · NEXT ON ROUTE</div>
+          <div class="grid"><div class="btn wide cy">LZIB_APP &nbsp; 134.475</div></div>
+          <div class="lbl">OTHER CONTROLLERS ONLINE</div>
+          <div class="grid"><div class="btn wide" style="text-align:left;padding-left:8px">LOVV_CTR &nbsp; 132.600</div></div>
+        </div>
+        <p class="pop-cap">A flight you track.</p>
+      </div>
+      <div>
+        <div class="pop">
+          <div class="pt">WZZ3TB · CONTROL</div>
+          <div class="txt">Tracked by LZIB_APP</div>
+          <div class="grid" style="margin-top:8px">
+            <div class="btn cur">ACCEPT</div><div class="btn">REFUSE</div>
+            <div class="btn wide">ASSUME</div>
+            <div class="btn wide">FORGET</div>
+          </div>
+        </div>
+        <p class="pop-cap">A handoff offered to you.</p>
+      </div>
+      <div style="flex:1;min-width:240px">
+        <table style="min-width:0">
+          <tbody>
+            <tr><td><b>ASSUME</b></td><td>Start tracking the flight in EuroScope.</td></tr>
+            <tr><td><b>RELEASE</b></td><td>Stop tracking. The strip turns grey and later goes to History.</td></tr>
+            <tr><td><b>ACCEPT / REFUSE</b></td><td>Answer a handoff offered to you.</td></tr>
+            <tr><td><b>TRANSFER TO</b></td><td>Hand the flight off. The next controller on the route is first, in blue.</td></tr>
+            <tr><td><b>FORGET</b></td><td>Grey and to History, but EuroScope is not changed. Use it for a strip you no longer need but do not track.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:16px"><b>Transfers on the strip.</b> <span style="font-family:var(--mono)">→ LZIB_APP</span> after the callsign means your handoff is in progress. <span style="font-family:var(--mono)"><span style="background:var(--s-yellow);color:var(--s-ink);padding:0 3px">RYR4CR</span> ← LZIB_APP</span> means a flight is offered to you.</div>
+</section>
+
+<!-- ================= DEPARTURES ================= -->
+<section id="departures" class="sec-dep">
+  <div class="sec-head"><span class="tag">DEP</span><h2>Departures</h2></div>
+  <p class="intro">An up-pointing triangle. The strip carries everything you give a departure: clearance, SID, runway, initial climb, squawk, stand and ground status. Point at a number to find the field.</p>
+  <div class="card stack">
+    <div class="bay" data-group="dep">
+      <div class="strip indent" style="--c:var(--s-white)">
+        <div class="c grip" data-k="d1"><svg><use href="#triUp"/></svg><b class="n">1</b></div>
+        <div class="c" data-k="d2"><b class="n">2</b><span>EOBT</span><span>1845</span><div class="t-row"><span class="et">1852</span><span class="big" data-k="d3" style="position:relative">050<b class="n" style="top:-14px">3</b></span></div></div>
+        <div class="c mid">
+          <div class="cs" data-k="d4">RYR4CR <span class="ho">→ LZIB_APP</span><b class="n">4</b></div>
+          <div data-k="d5">I<b class="n">5</b></div>
+          <div></div><div></div>
+          <div data-k="d6"><span class="sq-bad">2341</span><b class="n">6</b></div>
+          <div data-k="d7">370<b class="n">7</b></div>
+          <div data-k="d8">B738<b class="n">8</b></div><div data-k="d8">M</div>
+          <div data-k="d5">LZIB</div><div data-k="d5">EGSS</div>
+        </div>
+        <div class="c" data-k="d9"><b class="n">9</b><span class="ctr bold">NIT2M</span><span class="ctr" data-k="d10">12<b class="n" style="top:-5px;right:8px">10</b></span><span class="ctr big">22</span></div>
+        <div class="c"><div class="half" data-k="d11">LAND<b class="n" style="top:-6px;right:-1px">11</b></div><div class="half yel" data-k="d12">TAXI<b class="n" style="top:-6px;right:-1px">12</b></div></div>
+      </div>
+      <div class="strip">
+        <div class="c grip"><svg><use href="#triUp"/></svg></div>
+        <div class="c"><span>EOBT</span><span>1850</span><div class="t-row"><span></span><span class="dim">CFL</span></div></div>
+        <div class="c mid"><div class="cs">WZZ7HU</div><div>I</div><div></div><div></div><div>----</div><div>350</div><div>A21N</div><div>M</div><div>LZIB</div><div>LTFJ</div></div>
+        <div class="c"><span class="ctr dim">SID</span><span class="ctr dim">STAND</span><span class="ctr big">-</span></div>
+        <div class="c"><div class="half"></div><div class="half">STS</div></div>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--muted)">Top strip: cleared (shifted right), assumed, ET 1852, handoff to APP in progress, pilot squawking the wrong code. Bottom strip: a new flight with nothing set yet; empty fields show their name in grey.</p>
+    <ul class="legend" data-group="dep">
+      <li data-k="d1" tabindex="0"><span class="num">1</span><div><div class="name">Clearance marker ▲</div><div class="desc">Shows the clearance flag. A cleared strip moves to the right.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Set or clear EuroScope's clearance received flag.</span></div></div></div></li>
+      <li data-k="d2" tabindex="0"><span class="num">2</span><div><div class="name">EOBT and ET</div><div class="desc">Off-block time from the flight plan. Below it, in yellow, your own estimated time (ET). ET stays on your strips only.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Set ET in two steps: the 5-minute block, then the minute. EARLIER / LATER pages by an hour.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Remove the ET.</span></div></div></div></li>
+      <li data-k="d3" tabindex="0"><span class="num">3</span><div><div class="name">CFL</div><div class="desc">Cleared level in hundreds of feet (050 = 5,000 ft). Written to EuroScope.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Pick a level: INITIAL CLIMB 050 / 120 / 130 on top, then every level down to NONE.</span></div></div></div></li>
+      <li data-k="d4" tabindex="0"><span class="num">4</span><div><div class="name">Callsign</div><div class="desc">With <span style="font-family:var(--mono)">→ / ←</span> and a yellow callsign for transfers.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Select the flight.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Control menu (assume, release, transfer).</span></div></div></div></li>
+      <li data-k="d5" tabindex="0"><span class="num">5</span><div><div class="name">I / V, ADEP, ADES</div><div class="desc">Flight rules, departure and destination aerodrome.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Info: the callsign as spoken (RYANAIR FOUR CHARLIE ROMEO) and both airports with city and country.</span></div></div></div></li>
+      <li data-k="d6" tabindex="0"><span class="num">6</span><div><div class="name">SSR</div><div class="desc">Code assigned in EuroScope. Yellow when the pilot squawks something else.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>AUTO ASSIGN (CCAMS picks a free code), MANUAL SET (type four digits 0–7) or VFR (7000).</span></div></div></div></li>
+      <li data-k="d7" tabindex="0"><span class="num">7</span><div><div class="name">RFL</div><div class="desc">Requested level from the flight plan. Read only.</div></div></li>
+      <li data-k="d8" tabindex="0"><span class="num">8</span><div><div class="name">Type and wake</div><div class="desc">Aircraft type and wake category (L, M, H, J).</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Open EuroScope's own flight plan dialog.</span></div></div></div></li>
+      <li data-k="d9" tabindex="0"><span class="num">9</span><div><div class="name">SID and RWY</div><div class="desc">SID name (without the runway suffix) and the departure runway in large type.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Runway and SID popup: pick the runway first, then a SID for it. SIDs that fit the route come first in light yellow. NO SID and RUNWAY ONLY are at the bottom. The choice is written into the route.</span></div></div></div></li>
+      <li data-k="d10" tabindex="0"><span class="num">10</span><div><div class="name">STAND</div><div class="desc">Parking stand, shared with Ground Radar.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Take the stand the aircraft is standing on.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Pick a free stand from the list, or type one. SET / CLEAR.</span></div></div></div></li>
+      <li data-k="d11" tabindex="0"><span class="num">11</span><div><div class="name">NOTE</div><div class="desc">Your note, stored in the EuroScope scratchpad, so other controllers see it. Up to 29 characters. LAND shows in yellow.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Type and press SET or <kbd>Enter</kbd>, or press LAND, or CLEAR.</span></div></div></div></li>
+      <li data-k="d12" tabindex="0"><span class="num">12</span><div><div class="name">STS</div><div class="desc">Ground status. Yellow once set.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>NONE, STBY, START UP, PUSH, TAXI, LINE UP, TAKE OFF. START UP, PUSH, TAXI and TAKE OFF also set EuroScope's ground state.</span></div></div></div></li>
+    </ul>
+  </div>
+
+  <div class="card" style="margin-top:18px">
+    <h3 style="margin-bottom:14px">Two popups you will use most</h3>
+    <div class="pops">
+      <div>
+        <div class="pop">
+          <div class="pt">RYR4CR · CLEARED LEVEL</div>
+          <div class="lbl">INITIAL CLIMB</div>
+          <div class="grid" style="--cols:3"><div class="btn big cur">050</div><div class="btn big">120</div><div class="btn big">130</div></div>
+          <div class="lbl">ANY LEVEL</div>
+          <div class="grid" style="--cols:1"><div class="btn">070</div><div class="btn">065</div><div class="btn">060</div><div class="btn">055</div><div class="btn">050</div></div>
+        </div>
+        <p class="pop-cap">CFL. The list opens on the current level and scrolls with the wheel.</p>
+      </div>
+      <div>
+        <div class="pop" style="width:300px">
+          <div class="pt">RYR4CR · RUNWAY AND SID</div>
+          <div class="lbl">RUNWAY</div>
+          <div class="grid" style="--cols:4"><div class="btn">04</div><div class="btn">13</div><div class="btn cur">22</div><div class="btn">31</div></div>
+          <div class="lbl">SID FOR RUNWAY 22</div>
+          <div class="grid" style="--cols:4"><div class="btn fit cur">NIT2M</div><div class="btn">ABLOM2M</div><div class="btn">BERVA2M</div><div class="btn">MAREG2M</div>
+            <div class="btn wide">NO SID</div></div>
+        </div>
+        <p class="pop-cap">Runway and SID. NIT2M fits a route that starts at NIT, so it is first and light yellow. (Example names.)</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ARRIVALS ================= -->
+<section id="arrivals" class="sec-arr">
+  <div class="sec-head"><span class="tag">ARR</span><h2>Arrivals</h2></div>
+  <p class="intro">A down-pointing triangle. The middle is the same as on a departure. The right side shows where and when the flight joins your approach, its runway, STAR and stand. Arrivals have no CFL field.</p>
+  <div class="card stack">
+    <div class="bay" data-group="arr">
+      <div class="strip arr" style="--c:var(--s-white)">
+        <div class="c grip" data-k="a1"><svg><use href="#triDown"/></svg><b class="n">1</b></div>
+        <div class="c" data-k="a2"><b class="n">2</b><span>ETA</span><span>1912</span><span><span class="et">1910</span></span></div>
+        <div class="c mid">
+          <div class="cs" data-k="a3"><span class="me">WZZ3TB</span><span class="ho">← LZIB_APP</span><b class="n">3</b></div>
+          <div>I</div><div></div><div></div>
+          <div>4612</div><div>360</div>
+          <div>A320</div><div>M</div><div>EPGD</div><div>LZIB</div>
+        </div>
+        <div class="c"><div style="position:relative;display:flex;flex-direction:column;flex:1;justify-content:space-between" data-k="a4"><b class="n" style="right:-11px;top:-13px">4</b><span class="ctr bold">FF22</span><span class="ctr bold">1907</span></div><span class="ctr big" data-k="a5" style="position:relative">22<b class="n" style="top:-6px;right:-6px">5</b></span></div>
+        <div class="c"><span class="ctr bold" data-k="a5">XOMBA2M</span><span class="ctr" data-k="a6">32<b class="n" style="top:-5px;right:-5px">6</b></span><span class="ctr" data-k="a7">VIS APP<b class="n" style="top:-5px;right:-5px">7</b></span></div>
+      </div>
+      <div class="strip arr">
+        <div class="c grip"><svg><use href="#triDown"/></svg></div>
+        <div class="c"><span>ETA</span><span>1924</span><span></span></div>
+        <div class="c mid"><div class="cs">LOT3HA</div><div>I</div><div></div><div></div><div>----</div><div>340</div><div>E195</div><div>M</div><div>EPWA</div><div>LZIB</div></div>
+        <div class="c"><span class="ctr bold">FAF</span><span class="ctr bold">1919</span><span class="ctr big">-</span></div>
+        <div class="c"><span class="ctr dim">STAR</span><span class="ctr dim">STAND</span><span></span></div>
+      </div>
+      <div class="strip arr" style="--c:var(--s-blue)">
+        <div class="c grip"><svg><use href="#triDown"/></svg></div>
+        <div class="c"><span>ETA</span><span>1958</span><span></span></div>
+        <div class="c mid"><div class="cs">THY1KF</div><div>I</div><div></div><div></div><div>----</div><div>380</div><div>A21N</div><div>M</div><div>LTFJ</div><div>LZIB</div></div>
+        <div class="c"><span class="ctr">—</span><span class="ctr dim">----</span><span class="ctr big">-</span></div>
+        <div class="c"><span class="ctr dim">STAR</span><span class="ctr dim">STAND</span><span></span></div>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--muted)">Top: offered to you by APP, ET 1910. Middle: a time typed at the FAF. Bottom (blue): still far out, known only from VATSIM data.</p>
+    <ul class="legend" data-group="arr">
+      <li data-k="a1" tabindex="0"><span class="num">1</span><div><div class="name">Marker ▼</div><div class="desc">A private marker, use it as you like. It lives only in your strip windows; EuroScope is not changed.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Shift the strip right, click again to shift it back.</span></div></div></div></li>
+      <li data-k="a2" tabindex="0"><span class="num">2</span><div><div class="name">ETA and ET</div><div class="desc">Live arrival time from EuroScope. Without a prediction it is worked out from position and ground speed, or from EOBT plus en-route time. Your ET shows in yellow below.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Set ET (5-minute block, then minute).</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Remove the ET.</span></div></div></div></li>
+      <li data-k="a3" tabindex="0"><span class="num">3</span><div><div class="name">Callsign and middle fields</div><div class="desc">Same as on a departure: callsign, I/V, SSR, RFL, type, wake, ADEP, ADES, with the same clicks.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Control menu. Here: ACCEPT the handoff.</span></div></div></div></li>
+      <li data-k="a4" tabindex="0"><span class="num">4</span><div><div class="name">COPN / FAF and time</div><div class="desc">The entry point of your sector, or the last point of the STAR, with EuroScope's time over it. A time you type replaces it and shows as FAF.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Type the time at the FAF (same two steps as ET).</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Back to the STAR point and EuroScope's time.</span></div></div></div></li>
+      <li data-k="a5" tabindex="0"><span class="num">5</span><div><div class="name">RWY and STAR</div><div class="desc">Arrival runway and STAR name.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Runway and STAR popup (either field). STARs that start at the route's last point come first in light yellow, the approach (ILS-Z) is shown small under the name.</span></div></div></div></li>
+      <li data-k="a6" tabindex="0"><span class="num">6</span><div><div class="name">STAND</div><div class="desc">Stand for after landing, shared with Ground Radar.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Pick a free stand that suits the aircraft automatically.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Choose a free stand from the list, or type one.</span></div></div></div></li>
+      <li data-k="a7" tabindex="0"><span class="num">7</span><div><div class="name">NOTE</div><div class="desc">Scratchpad note, as on departures. LAND fills the field yellow.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Type, LAND, SET or CLEAR.</span></div></div></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= OTHERS ================= -->
+<section id="others" class="sec-oth">
+  <div class="sec-head"><span class="tag">OTH</span><h2>Others</h2></div>
+  <p class="intro">A diamond. Every overflight, IFR and VFR, lands here. Strips you assume stay on top, so this bay has no time sort. There is no SID, STAR or runway: the right side is one large note field.</p>
+  <div class="card stack">
+    <div class="bay" data-group="oth">
+      <div class="strip oth" style="--c:var(--s-white)">
+        <div class="c grip" data-k="o1"><svg><use href="#dia"/></svg><b class="n">1</b></div>
+        <div class="c" data-k="o2"><b class="n">2</b><span>EST</span><span>1850</span><div class="t-row"><span class="et">1853</span><span class="big" data-k="o3" style="position:relative">A035<b class="n" style="top:-14px">3</b></span></div></div>
+        <div class="c mid" data-k="o4"><b class="n" style="top:-9px;right:-5px">4</b><div class="cs">OKCHB</div><div>V</div><div></div><div></div><div>7000</div><div>A035</div><div>C172</div><div>L</div><div>LKTB</div><div>LHBP</div></div>
+        <div class="c" data-k="o5"><b class="n">5</b><div class="half">VIA SRT 2000FT</div></div>
+      </div>
+      <div class="strip oth">
+        <div class="c grip"><svg><use href="#dia"/></svg></div>
+        <div class="c"><span>EST</span><span>1858</span><div class="t-row"><span></span><span class="dim">CFL</span></div></div>
+        <div class="c mid"><div class="cs">AUA62K</div><div>I</div><div></div><div></div><div>3315</div><div>240</div><div>A320</div><div>M</div><div>LOWW</div><div>LHBP</div></div>
+        <div class="c"><div class="half"></div></div>
+      </div>
+    </div>
+    <ul class="legend" data-group="oth">
+      <li data-k="o1" tabindex="0"><span class="num">1</span><div><div class="name">Marker ◆</div><div class="desc">Private marker, as in Arrivals.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Shift the strip right or back.</span></div></div></div></li>
+      <li data-k="o2" tabindex="0"><span class="num">2</span><div><div class="name">EST and ET</div><div class="desc">When the flight enters your sector, from EuroScope. Your ET in yellow below it.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Set ET.</span></div>
+        <div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Remove the ET.</span></div></div></div></li>
+      <li data-k="o3" tabindex="0"><span class="num">3</span><div><div class="name">CFL</div><div class="desc">Cleared level. No initial-climb buttons here, only the full list.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Pick a level.</span></div></div></div></li>
+      <li data-k="o4" tabindex="0"><span class="num">4</span><div><div class="name">Middle fields</div><div class="desc">Callsign, I/V, SSR, RFL, type, wake, ADEP, ADES. Same clicks as on a departure. VFR flights usually squawk 7000.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mR"/></svg>Right</span><span>Control menu.</span></div></div></div></li>
+      <li data-k="o5" tabindex="0"><span class="num">5</span><div><div class="name">NOTE</div><div class="desc">The whole right column. Long notes wrap onto two lines. Stored in the scratchpad.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Type, LAND, SET or CLEAR.</span></div></div></div></li>
+    </ul>
+    <div class="note"><b>Range.</b> <code>.strips over 30</code> sets how close an overflight must be. <code>.strips over 0</code> shows only flights you track.</div>
+  </div>
+</section>
+
+<!-- ================= STRIP BAR ================= -->
+<section id="stripbar">
+  <div class="sec-head"><span class="tag">BAR</span><h2>Strip bar</h2></div>
+  <p class="intro">The narrow fourth window: UTC clock, history, the weather for your first airport and two wake turbulence timers. When it is narrow it wraps onto a second row.</p>
+  <div class="card stack">
+    <div class="sbar-wrap" data-group="bar">
+      <div class="sbar">
+        <div class="tt"><span>STRIP BAR · LZIB_TWR LZIB</span><span>–</span></div>
+        <div class="row">
+          <div style="display:flex;align-items:center" data-k="b1"><span class="clock">18:42:07</span><span class="utc">UTC</span><span class="hist">HISTORY 3</span><b class="n">1</b></div>
+          <div class="wx" data-k="b2"><span>↓</span><span class="o">K</span><span>↑</span><span class="o">K</span><span class="m">/</span><span>22012KT</span><span class="m">/</span><span>1018</span><span class="m">/</span><span>TL070</span><b class="n">2</b></div>
+          <div style="display:flex;gap:4px"><div class="tm run" data-k="b3">1:48<b class="n">3</b></div><div class="tm go" data-k="b3">GO!</div></div>
+        </div>
+      </div>
+    </div>
+    <ul class="legend" data-group="bar">
+      <li data-k="b1" tabindex="0"><span class="num">1</span><div><div class="name">Clock and HISTORY</div><div class="desc">UTC time and how many released strips are in History.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Open History. Click a strip there to put it back in its bay.</span></div></div></div></li>
+      <li data-k="b2" tabindex="0"><span class="num">2</span><div><div class="name">Weather</div><div class="desc">↓ arrival ATIS and ↑ departure ATIS letter (from VATSIM), wind, QNH and transition level. TL comes from the ATIS, or is worked out from QNH.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Full METAR and ATIS text.</span></div></div></div></li>
+      <li data-k="b3" tabindex="0"><span class="num">3</span><div><div class="name">Wake timers 1 and 2</div><div class="desc">Countdown in orange. At zero the box blinks green with GO!.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Start 2, 3 or 4 MIN (or RESET a running one). On GO!, a click clears it.</span></div></div></div></li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================= COMMANDS ================= -->
+<section id="commands">
+  <div class="sec-head"><span class="tag">.</span><h2>Commands</h2></div>
+  <p class="intro">Type these in EuroScope's command line. Settings are saved with the plugin settings. <code>.strips</code> alone lists them.</p>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>.strips show</code></td><td>Open the four windows. They reopen at the next start.</td></tr>
+        <tr><td><code>.strips hide</code></td><td>Close them.</td></tr>
+        <tr><td><code>.strips apt LZIB</code></td><td>Airports on the board. Several are allowed. Empty = follow active runways.</td></tr>
+        <tr><td><code>.strips range 60</code></td><td>Show arrivals within 60 nm. <span class="def">Default 60. Same as the NM button.</span></td></tr>
+        <tr><td><code>.strips over 30</code></td><td>Show overflights within 30 nm. 0 = only flights you track. <span class="def">Default 30.</span></td></tr>
+        <tr><td><code>.strips history 30</code></td><td>Seconds a released strip stays grey before it goes to History. <span class="def">Default 30.</span></td></tr>
+        <tr><td><code>.strips grp &lt;folder&gt;</code></td><td>Folder with Ground Radar's <code>GRpluginStands.txt</code>, for the STAND fields.</td></tr>
+        <tr><td><code>.strips icao &lt;folder&gt;</code></td><td>Folder with <code>ICAO_Airlines.txt</code>, for spoken callsigns.</td></tr>
+        <tr><td><code>.strips ccams CCAMS 871</code></td><td>Plugin and function that AUTO ASSIGN calls. <span class="def">The default is CCAMS's own auto assign; change only if CCAMS changes.</span></td></tr>
+        <tr><td><code>.strips procs</code></td><td>How many SIDs and STARs were found per airport. For troubleshooting.</td></tr>
+        <tr><td><code>.strips status</code></td><td>Airports and number of strips.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================= TROUBLE ================= -->
+<section id="trouble">
+  <div class="sec-head"><span class="tag">?</span><h2>Troubleshooting</h2></div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>You see</th><th>Do this</th></tr></thead>
+      <tbody>
+        <tr><td>No strips at all</td><td>Activate a runway in EuroScope, or type <code>.strips apt LZIB</code>. Check with <code>.strips status</code>.</td></tr>
+        <tr><td>Type click does nothing, ▲ does not stick</td><td>Add your display type under <b>Allowed to draw on</b> in the plug-in dialog.</td></tr>
+        <tr><td>No SIDs or STARs in the popup</td><td>Your sector file has none for that runway. <code>.strips procs</code> shows what was found.</td></tr>
+        <tr><td>"No Ground Radar stand file"</td><td><code>.strips grp &lt;folder with GRpluginStands.txt&gt;</code></td></tr>
+        <tr><td>Info popup shows letters, not RYANAIR</td><td><code>.strips icao &lt;folder with ICAO_Airlines.txt&gt;</code></td></tr>
+        <tr><td>AUTO ASSIGN fails</td><td>Load the CCAMS plugin.</td></tr>
+        <tr><td>Windows open in the wrong place</td><td>Answer Yes when EuroScope asks to save plugin settings on exit. A window saved on a monitor that is gone opens on the main screen.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">EC Strips · EuroScope plugin · written for version 0.1.121. ET, FAF time and the arrival marker live only in your strip windows; everything else is written to EuroScope.</div>
+</footer>
+
+<script>
+// Link a callout on a strip with its legend row: pointing at either lights up both.
+(function () {
+  function set(group, key, on) {
+    document.querySelectorAll('[data-group="' + group + '"] [data-k="' + key + '"]').forEach(function (el) {
+      el.classList.toggle('hl', on);
+      var n = el.querySelector(':scope > .n'); if (n) n.classList.toggle('hl', on);
+    });
+  }
+  document.querySelectorAll('[data-group]').forEach(function (g) {
+    var group = g.getAttribute('data-group');
+    g.querySelectorAll('[data-k]').forEach(function (el) {
+      var key = el.getAttribute('data-k');
+      el.addEventListener('mouseenter', function () { set(group, key, true); });
+      el.addEventListener('mouseleave', function () { set(group, key, false); });
+      el.addEventListener('focus', function () { set(group, key, true); });
+      el.addEventListener('blur', function () { set(group, key, false); });
+    });
+  });
+})();
+</script>
+
+</body>
+</html>
