@@ -784,7 +784,13 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     bool app = set_ == "app" && !over;
     int x0 = r.left, x1 = x0 + kGrip, x5 = r.right, x2, x3, x4, xN = x5;
     if (!app) { x2 = x1 + (arr ? kTimeArr : kTime); x4 = x5 - noteW; x3 = over ? x4 : x4 - procW; }
-    else { x2 = x1 + (arr ? kAppArrTime : kTime); xN = x5 - noteW; x4 = xN - kAppCol5; x3 = x4 - procW; }
+    else {
+        // Departures' fifth column also holds STS, so it is at least as wide as the longest ground state.
+        static int stsMin = 0;
+        if (!stsMin) stsMin = TextWidth(dc, L"TAKE OFF", fNormal_) + 6;
+        x2 = x1 + (arr ? kAppArrTime : kTime); xN = x5 - noteW;
+        x4 = xN - (dep ? std::max(kNote, stsMin) : kAppCol5); x3 = x4 - procW;
+    }
     int top = r.top, bot = r.bottom;
     // The three rows.
     const int y1 = top + 2, y2 = top + 21, y3 = top + 36, y4 = bot - 3; // clear of the border
@@ -969,6 +975,15 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
         std::string c5 = dep ? Str(s, "exitPoint") : Str(s, "ades");
         Text(dc, c5.empty() ? L"\u2014" : Ws(c5), RECT{x4 + 2, y1, xN - 2, y2}, fBold_, cInk, DT_CENTER | kTop);
         if (!dep) hit(RECT{x4, top, xN, y2}, "info");
+        if (dep) { // STS on the bottom row, as in the Tower set's departures
+            int mid = top + kStripH / 2;
+            std::string gs = Str(s, "groundState");
+            std::string lbl = gs.empty() || GroundLabel(gs) == "NONE" ? "STS" : GroundLabel(gs);
+            RECT sr{x4 + 1, mid, xN - 1, bot - 1};
+            if (!gs.empty()) Fill(dc, sr, cYellow);
+            Text(dc, Ws(lbl), RECT{sr.left, sr.top, sr.right, y4}, fNormal_, cInk, DT_CENTER | kBot);
+            hit(RECT{x4, mid, xN, bot}, "sts");
+        }
         VLine(dc, xN, top, bot, cLine);
         noteFull(xN, x5);
     }
