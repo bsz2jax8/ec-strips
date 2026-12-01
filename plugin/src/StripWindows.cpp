@@ -625,7 +625,7 @@ void StripWindows::SortByTime(const std::string& bayId) {
     auto list = BayStrips(bayId);
     auto key = [&](const json& s) {
         std::string cs = Str(s, "callsign"), kind = Str(s, "kind");
-        auto et = set_ == "app" ? et_.end() : et_.find(cs); // the Approach set has no ET
+        auto et = et_.find(cs);
         int k = et != et_.end() && !et->second.empty() ? minutes(et->second)
               : minutes(kind == "arr" ? Str(s, "eta") : kind == "over" ? Str(s, "entryTime") : Str(s, "eobt"));
         return std::make_tuple(Int(s, "releasedLeft") > 0, k);
@@ -790,7 +790,7 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     else {
         // Departures' fifth column also holds STS, so it is at least as wide as the longest ground state.
         if (!gStsMin) gStsMin = TextWidth(dc, L"TAKE OFF", fNormal_) + 6;
-        x2 = x1 + (arr ? kAppArrTime : kTime); xN = x5 - noteW;
+        x2 = x1 + kAppArrTime; xN = x5 - noteW;
         x4 = xN - (dep ? std::max(kNote, gStsMin) : kAppCol5); x3 = x4 - procW;
     }
     int top = r.top, bot = r.bottom;
@@ -827,21 +827,33 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     auto shade = [&](COLORREF c, RECT t) { if (c != CLR_INVALID) Fill(dc, t, c); };
     std::string cflS = AppLevel(Str(s, "coCfl") == "req" && Int(s, "cflRequested") ? Int(s, "cflRequested") : Int(s, "cfl"));
     if (app && dep) {
-        int tx = x1 + 4;
+        // Exit point + time | EOBT + time (or the ET, in yellow); exit level left and CFL centred below.
+        int tx = x1 + 4, mid = x1 + (x2 - x1) / 2;
         std::string xp = Str(s, "exitPoint"), xt = Str(s, "exitPointTime"), xfl = Level3(Int(s, "xfl"));
         if (!xp.empty())
-            shade(CoColor(Str(s, "coExit")), RECT{tx - 2, top + 2, tx + std::min(TextWidth(dc, Ws(xp), fBold_), x2 - 5 - tx) + 2, y2});
-        Text(dc, xp.empty() ? L"\u2014" : Ws(xp), RECT{tx, y1, x2 - 3, y2}, fBold_, cInk, DT_LEFT | kTop);
-        Text(dc, xt.empty() ? L"----" : Ws(xt), RECT{tx, y2, x2, y3}, fNormal_, xt.empty() ? cLine : cInk, DT_LEFT | kBot);
+            shade(CoColor(Str(s, "coExit")), RECT{tx - 2, top + 2, tx + std::min(TextWidth(dc, Ws(xp), fBold_), mid - 3 - tx) + 2, y2});
+        Text(dc, xp.empty() ? L"\u2014" : Ws(xp), RECT{tx, y1, mid - 1, y2}, fBold_, cInk, DT_LEFT | kTop);
+        Text(dc, xt.empty() ? L"----" : Ws(xt), RECT{tx, y2, mid - 1, y3}, fNormal_, xt.empty() ? cLine : cInk, DT_LEFT | kBot);
+        Text(dc, L"EOBT", RECT{mid + 1, y1, x2 - 4, y2}, fNormal_, cInk, DT_RIGHT | kTop);
+        auto et = et_.find(cs);
+        if (et != et_.end() && !et->second.empty()) {
+            int ew = TextWidth(dc, Ws(et->second), fBold_);
+            Fill(dc, RECT{x2 - 7 - ew, y2 + 1, x2 - 2, y3 + 1}, cYellow);
+            Text(dc, Ws(et->second), RECT{mid + 1, y2, x2 - 4, y3}, fBold_, cInk, DT_RIGHT | kBot);
+        } else {
+            std::string eobt = Str(s, "eobt");
+            Text(dc, eobt.empty() ? L"----" : Ws(eobt), RECT{mid + 1, y2, x2 - 4, y3}, fNormal_, eobt.empty() ? cLine : cInk, DT_RIGHT | kBot);
+        }
         int cw = cflS.empty() ? TextWidth(dc, L"CFL", fNormal_) : TextWidth(dc, Ws(cflS), fRwy_);
-        if (!cflS.empty()) shade(CoColor(Str(s, "coCfl")), RECT{x2 - 5 - cw, y3 + 1, x2 - 1, y4 + 1});
-        RECT cr{x2 - 4 - cw, y3, x2 - 3, y4};
-        if (cflS.empty()) Text(dc, L"CFL", cr, fNormal_, cLine, DT_RIGHT | kBot);
-        else Text(dc, Ws(cflS), cr, fRwy_, cInk, DT_RIGHT | DT_BOTTOM | DT_SINGLELINE);
-        int cl = x2 - 6 - cw; // exit level: smaller, not bold, left of the CFL
+        int cc = (x1 + x2) / 2 + 4, half = (cw + 1) / 2, cl = cc - half - 3;
+        if (!cflS.empty()) shade(CoColor(Str(s, "coCfl")), RECT{cl + 1, y3 + 1, cc + half + 2, y4 + 1});
+        RECT cr{cl + 3, y3, cc + half + 1, y4};
+        if (cflS.empty()) Text(dc, L"CFL", cr, fNormal_, cLine, DT_CENTER | kBot);
+        else Text(dc, Ws(cflS), cr, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
         if (!xfl.empty()) shade(CoColor(Str(s, "coXfl")), RECT{tx - 2, y4 - 15, tx + TextWidth(dc, Ws(xfl), fNormal_) + 2, y4 + 1});
         Text(dc, xfl.empty() ? L"XFL" : Ws(xfl), RECT{tx, y3, cl, y4}, fNormal_, xfl.empty() ? cLine : cInk, DT_LEFT | kBot);
-        hit(RECT{x1, top, x2, y3}, "exit");
+        hit(RECT{x1, top, mid, y3}, "exit");
+        hit(RECT{mid, top, x2, y3}, "et");
         hit(RECT{x1, y3, cl, bot}, "xfl");
         hit(RECT{cl, y3, x2, bot}, "cfl");
     } else if (app) {
@@ -1222,7 +1234,7 @@ int StripWindows::MinWidth(const Win& w) const {
     if (w.id == "bar") return kBarMinW;
     if (set_ != "app") return kBayMinW;
     if (w.id == "arr") return kBayMinW + (kAppArrTime - kTimeArr) + kAppCol5;
-    if (w.id == "dep") return kBayMinW + std::max(kNote, gStsMin ? gStsMin : 80);
+    if (w.id == "dep") return kBayMinW + (kAppArrTime - kTime) + std::max(kNote, gStsMin ? gStsMin : 80);
     return kBayMinW;
 }
 
