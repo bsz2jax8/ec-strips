@@ -61,8 +61,9 @@ jobs:
         run: |
           cmake -S plugin -B build -A Win32 -DECSTRIPS_VERSION="${VERSION:-dev-${GITHUB_SHA::7}}"
           cmake --build build --config Release
-      # City, airport name and country for the info popup, from OurAirports (public domain).
-      # A download failure only leaves the file out; the plugin then falls back to ICAO_Airports.txt.
+      # City, airport name and country for the info popup, from OurAirports (public domain), plus
+      # airline names and telephony from OpenFlights (ODbL). A download failure only leaves the file
+      # (or its airlines) out; the plugin then falls back to EuroScope's ICAO_Airports/Airlines.txt.
       - if: steps.sdk.outputs.present == 'true'
         name: Airport list from OurAirports
         shell: bash
@@ -70,7 +71,10 @@ jobs:
           mkdir -p oa
           if curl -fsSL --retry 3 -o oa/airports.csv https://davidmegginson.github.io/ourairports-data/airports.csv &&
              curl -fsSL --retry 3 -o oa/countries.csv https://davidmegginson.github.io/ourairports-data/countries.csv; then
-            python tools/ourairports.py oa/airports.csv oa/countries.csv build/Release/ECStrips_Airports.txt
+            curl -fsSL --retry 3 -o oa/airlines.dat https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat ||
+              echo "::warning::OpenFlights download failed; no airlines in ECStrips_Airports.txt."
+            python tools/ourairports.py oa/airports.csv oa/countries.csv build/Release/ECStrips_Airports.txt \
+              $( [ -s oa/airlines.dat ] && echo oa/airlines.dat )
           else
             echo "::warning::OurAirports download failed; ECStrips_Airports.txt not included."
           fi

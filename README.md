@@ -75,7 +75,7 @@ unknown sources). Or open `android/` in Android Studio and press Run.
 | `.strips over 30` | show overflights within 30 nm: IFR ones that are in or will enter your active EuroScope sectors and all VFR ones, all in the OTHERS bay. 0 = only flights you track |
 | `.strips history 30` | seconds a released departure or arrival stays grey on the board before it moves to History |
 | `.strips ccams CCAMS 871` | plugin name and function that AUTO ASSIGN on the tablet calls (default: the CCAMS plugin's auto assign) |
-| `.strips icao C:\path\to\folder` | folder with `ICAO_Airlines.txt` / `ICAO_Airports.txt` for the callsign popup |
+| `.strips icao C:\path\to\folder` | optional: folder with a sector package's `ICAO_Airlines.txt` / `ICAO_Airports.txt` (airlines also come with `ECStrips_Airports.txt`) |
 | `.strips grp C:\path\to\folder` | folder with Ground Radar's `GRpluginStands.txt`, for the STAND field (found automatically when it is near the plugin) |
 | `.strips status` | connected tablets, strip count, this PC's IP address and the pair code |
 | `.strips procs` | how many SIDs/STARs the plugin found per airport (for troubleshooting) |

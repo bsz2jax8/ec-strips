@@ -268,7 +268,7 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
   <p class="intro">You download the plugin from the project's page on GitHub. Each new version is listed there with its files, and you only need two of them.</p>
   <div class="card">
     <ol class="steps">
-      <li><div><strong>Download two files from Assets</strong><p><code>ECStrips.dll</code> (the plugin) and <code>ECStrips_Airports.txt</code> (city and country names for 22,000 airports). Skip the <code>.apk</code>, that is the tablet app.</p></div></li>
+      <li><div><strong>Download two files from Assets</strong><p><code>ECStrips.dll</code> (the plugin) and <code>ECStrips_Airports.txt</code> (city and country names for airports, and airline names for the spoken callsign). Keep both in the same folder. Skip the <code>.apk</code>, that is the tablet app.</p></div></li>
       <li><div><strong>Put both files in one folder</strong><p>For example <code>Documents\EuroScope\Plugins\ECStrips\</code>. The airports file must sit next to the DLL. If Windows marks the DLL as downloaded, right-click it, open Properties and tick <b>Unblock</b>.</p></div></li>
     </ol>
   </div>
@@ -293,7 +293,7 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
       <ol class="steps">
         <li><div><strong>Airports</strong><p>By default the board follows the airports with an active runway in EuroScope's runway dialog. To fix the list, type <code>.strips apt LZIB</code>. An empty <code>.strips apt</code> goes back to active runways.</p></div></li>
         <li><div><strong>Stands (Ground Radar)</strong><p>The STAND fields use Ground Radar's <code>GRpluginStands.txt</code>. It is found on its own when it is near the plugin, otherwise type <code>.strips grp C:\path\to\GroundRadar</code>.</p></div></li>
-        <li><div><strong>Airline names</strong><p>For the spoken callsign in the info popup, point to the folder with <code>ICAO_Airlines.txt</code> (it comes with your sector package): <code>.strips icao C:\path\to\folder</code>.</p></div></li>
+        <li><div><strong>Airline names</strong><p>Nothing to set up: the spoken callsign in the info popup uses <code>ECStrips_Airports.txt</code> next to the plugin. Optional: <code>.strips icao C:\path\to\folder</code> also reads your sector package's <code>ICAO_Airlines.txt</code>, which then wins.</p></div></li>
         <li><div><strong>Squawks</strong><p>AUTO ASSIGN uses the CCAMS plugin, so keep CCAMS loaded.</p></div></li>
       </ol>
     </div>
@@ -659,7 +659,7 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
         <tr><td><code>.strips over 30</code></td><td>Show overflights within 30 nm. 0 = only flights you track. <span class="def">Default 30.</span></td></tr>
         <tr><td><code>.strips history 30</code></td><td>Seconds a released strip stays grey before it goes to History. <span class="def">Default 30.</span></td></tr>
         <tr><td><code>.strips grp &lt;folder&gt;</code></td><td>Folder with Ground Radar's <code>GRpluginStands.txt</code>, for the STAND fields.</td></tr>
-        <tr><td><code>.strips icao &lt;folder&gt;</code></td><td>Folder with <code>ICAO_Airlines.txt</code>, for spoken callsigns.</td></tr>
+        <tr><td><code>.strips icao &lt;folder&gt;</code></td><td>Optional: folder with your sector package's <code>ICAO_Airlines.txt</code> (wins over <code>ECStrips_Airports.txt</code>).</td></tr>
         <tr><td><code>.strips ccams CCAMS 871</code></td><td>Plugin and function that AUTO ASSIGN calls. <span class="def">The default is CCAMS's own auto assign; change only if CCAMS changes.</span></td></tr>
         <tr><td><code>.strips procs</code></td><td>How many SIDs and STARs were found per airport. For troubleshooting.</td></tr>
         <tr><td><code>.strips status</code></td><td>Airports and number of strips.</td></tr>
@@ -679,7 +679,7 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
         <tr><td>Type click does nothing, ▲ does not stick</td><td>Add your display type under <b>Allowed to draw on</b> in the plug-in dialog.</td></tr>
         <tr><td>No SIDs or STARs in the popup</td><td>Your sector file has none for that runway. <code>.strips procs</code> shows what was found.</td></tr>
         <tr><td>"No Ground Radar stand file"</td><td><code>.strips grp &lt;folder with GRpluginStands.txt&gt;</code></td></tr>
-        <tr><td>Info popup shows letters, not RYANAIR</td><td><code>.strips icao &lt;folder with ICAO_Airlines.txt&gt;</code></td></tr>
+        <tr><td>Info popup shows letters, not RYANAIR</td><td>Put <code>ECStrips_Airports.txt</code> in the same folder as <code>ECStrips.dll</code>.</td></tr>
         <tr><td>AUTO ASSIGN fails</td><td>Load the CCAMS plugin.</td></tr>
         <tr><td>Windows open in the wrong place</td><td>Answer Yes when EuroScope asks to save plugin settings on exit. A window saved on a monitor that is gone opens on the main screen.</td></tr>
       </tbody>

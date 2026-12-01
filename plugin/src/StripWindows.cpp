@@ -2286,7 +2286,7 @@ void StripWindows::PopupInfo(const std::string& cs, RECT a) {
     p.items.push_back({0, Ws(spoken)});
     p.items.push_back({0, L"FROM  " + place("adep", "adepName", "adepCity", "adepCountry")});
     p.items.push_back({0, L"TO      " + place("ades", "adesName", "adesCity", "adesCountry")});
-    if (!Bool(i, "icaoFilesFound")) p.items.push_back({0, L"(ICAO_Airlines.txt not found: .strips icao <folder>)"});
+    if (!Bool(i, "icaoFilesFound")) p.items.push_back({0, L"(No airline names: put ECStrips_Airports.txt next to ECStrips.dll)"});
     OpenPopup(std::move(p), a);
 }
 
