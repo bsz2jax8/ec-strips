@@ -138,9 +138,8 @@ Requests answered with data:
    "telephony":"RYANAIR","adep":"LKPR","adepName":"…","adepCity":"Prague","ades":"LEMD","adesName":"…","adesCity":"Madrid","icaoFilesFound":true}}
 ```
 
-`info` reads `ECStrips_Airports.txt` next to the plugin DLL (airports and airlines), and
-EuroScope's `ICAO_Airlines.txt` / `ICAO_Airports.txt` when found (next to the plugin, a few
-folders up, or set with `.strips icao <folder>`); `ICAO_Airlines.txt` wins for airlines.
+`info` reads EuroScope's `ICAO_Airlines.txt` and `ICAO_Airports.txt` (found next to the
+plugin, a few folders up, or set with `.strips icao <folder>`).
 
 The ET (estimated time) box and the wake turbulence timers live only on the tablet.
 

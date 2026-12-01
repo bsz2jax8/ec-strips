@@ -238,7 +238,7 @@ bool StripsPlugin::OnCompileCommand(const char* command) {
         }
         icaoLoaded_ = false;
         LoadIcaoFiles();
-        Say(airlines_.empty() ? "No airline names: keep ECStrips_Airports.txt next to ECStrips.dll, or use .strips icao <folder with ICAO_Airlines.txt>."
+        Say(airlines_.empty() ? "ICAO_Airlines.txt not found. Use .strips icao <folder that has it>."
                               : "Loaded " + std::to_string(airlines_.size()) + " airlines and " +
                                     std::to_string(airportNames_.size()) + " aerodromes.");
     } else if (sub == "GRP") {
@@ -1902,14 +1902,10 @@ void StripsPlugin::LoadIcaoFiles() {
     // City, airport name and country for every ICAO code, from OurAirports: shipped next to the DLL
     // (built from ourairports.com/data on each GitHub build). Wins over ICAO_Airports.txt, which
     // has no city.
-    // The same file also lists airlines (AIRLINE, ICAO, name, telephony, from OpenFlights); a
-    // sector package's ICAO_Airlines.txt, when found, wins over them.
     ourAirports_.clear();
     ReadTabFile(fs::path(ModuleDir()) / "ECStrips_Airports.txt", [&](const std::vector<std::string>& c) {
         if (c.size() >= 3 && c[0].size() == 4)
             ourAirports_[Upper(c[0])] = {c[1], c[2], c.size() >= 4 ? c[3] : ""};
-        else if (c.size() >= 4 && c[0] == "AIRLINE" && !c[1].empty())
-            airlines_.emplace(Upper(c[1]), std::make_pair(c[2], c[3]));
     });
 }
 
