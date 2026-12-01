@@ -43,6 +43,8 @@ constexpr int kIndent = 18;
 constexpr int kGrip = 24, kTime = 70, kTimeArr = 52, kProc = 76, kNote = 64;
 constexpr int kAppArrTime = 96, kAppCol5 = 52; // Approach set: arrivals' time box, ADES / exit point column
 constexpr int kBayMinW = 400, kBarMinW = 300;
+int gStsMin = 0; // width of "TAKE OFF" in the normal font plus a margin, measured on first paint
+
 constexpr int kOk = 1, kClear = 2, kLand = 3;
 
 // ---- colours (same as the tablet's V2 design)
@@ -423,7 +425,7 @@ void StripWindows::CreateWins() {
             RECT saved{x, y, x + cw, y + ch};
             if (MonitorFromRect(&saved, MONITOR_DEFAULTTONULL)) r = saved;
         }
-        int width = std::max<int>(r.right - r.left, w.id == "bar" ? kBarMinW : kBayMinW);
+        int width = std::max<int>(r.right - r.left, MinWidth(w));
         int height = w.folded ? kTitleH : (w.id == "bar" ? BarHeight(w, width) : std::max<int>(r.bottom - r.top, 120));
         SetWindowPos(w.hwnd, nullptr, r.left, r.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         ShowWindow(w.hwnd, SW_SHOWNOACTIVATE);
@@ -502,6 +504,7 @@ void StripWindows::OnMessage(const json& msg) {
             std::string c = Up(controller_);
             auto ends = [&](const char* x) { size_t n = strlen(x); return c.size() >= n && c.compare(c.size() - n, n, x) == 0; };
             set_ = ends("_APP") || ends("_DEP") ? "app" : "twr";
+            FitToSet();
         }
         if (Int(msg, "arrivalRange") > 0) arrivalRange_ = Int(msg, "arrivalRange");
         transitionAltitude_ = Int(msg, "transitionAltitude");
@@ -786,10 +789,9 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     if (!app) { x2 = x1 + (arr ? kTimeArr : kTime); x4 = x5 - noteW; x3 = over ? x4 : x4 - procW; }
     else {
         // Departures' fifth column also holds STS, so it is at least as wide as the longest ground state.
-        static int stsMin = 0;
-        if (!stsMin) stsMin = TextWidth(dc, L"TAKE OFF", fNormal_) + 6;
+        if (!gStsMin) gStsMin = TextWidth(dc, L"TAKE OFF", fNormal_) + 6;
         x2 = x1 + (arr ? kAppArrTime : kTime); xN = x5 - noteW;
-        x4 = xN - (dep ? std::max(kNote, stsMin) : kAppCol5); x3 = x4 - procW;
+        x4 = xN - (dep ? std::max(kNote, gStsMin) : kAppCol5); x3 = x4 - procW;
     }
     int top = r.top, bot = r.bottom;
     // The three rows.
@@ -1214,6 +1216,28 @@ void StripWindows::PaintBar(Win& w, HDC dc, RECT rc) {
     Frame(dc, rc, RGB(0x0d, 0x11, 0x18));
 }
 
+// The Approach set adds a column (and a wider time box for arrivals), so its bays need more room for
+// the callsign column to keep the same minimum as in the Tower set.
+int StripWindows::MinWidth(const Win& w) const {
+    if (w.id == "bar") return kBarMinW;
+    if (set_ != "app") return kBayMinW;
+    if (w.id == "arr") return kBayMinW + (kAppArrTime - kTimeArr) + kAppCol5;
+    if (w.id == "dep") return kBayMinW + std::max(kNote, gStsMin ? gStsMin : 80);
+    return kBayMinW;
+}
+
+void StripWindows::FitToSet() {
+    for (auto& p : wins_) {
+        Win& w = *p;
+        if (!w.hwnd) continue;
+        RECT r;
+        GetWindowRect(w.hwnd, &r);
+        int need = MinWidth(w);
+        if (r.right - r.left < need)
+            SetWindowPos(w.hwnd, nullptr, 0, 0, need, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
 // ===========================================================================
 // Mouse and window messages
 
@@ -1278,7 +1302,7 @@ LRESULT StripWindows::BayProc(Win& w, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_GETMINMAXINFO: {
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        mm->ptMinTrackSize.x = isBar ? kBarMinW : kBayMinW;
+        mm->ptMinTrackSize.x = MinWidth(w);
         if (w.folded) { mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = kTitleH; }
         else if (isBar) mm->ptMinTrackSize.y = kTitleH + 8 + 34;
         else mm->ptMinTrackSize.y = 120;
@@ -1414,6 +1438,7 @@ void StripWindows::OnClick(Win& w, const Hit& hit, POINT) {
     if (hit.field == "set_twr" || hit.field == "set_app") {
         set_ = hit.field == "set_app" ? "app" : "twr";
         setPicked_ = true;
+        FitToSet();
         Invalidate();
         return;
     }
