@@ -753,10 +753,22 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     auto hit = [&](RECT h, const char* f) { w.hits.push_back({h, cs, f}); };
     hit(r, "strip");
 
+    // While a strip is being dragged (in any window) it is green and every other strip is grey, its
+    // coloured boxes (ET, handoff, coordination) in shades of grey too; on drop the colours return.
+    std::string dragCs;
+    for (auto& o : wins_)
+        if (o->dragging) dragCs = o->dragCs;
+    bool dim = !dragCs.empty() && cs != dragCs;
+    auto Fill = [dim](HDC d, RECT rc, COLORREF c) {
+        if (dim) { int l = (GetRValue(c) * 2126 + GetGValue(c) * 7152 + GetBValue(c) * 722) / 10000; c = RGB(l, l, l); }
+        ::Fill(d, rc, c);
+    };
+
     // Selected green always wins; released (on its way to History) grey; an arrival EuroScope does
     // not have yet (VATSIM network data only) blue; assumed white; otherwise pink.
     COLORREF bg = sel ? cGreen : released > 0 ? cGrey : Str(s, "source") == "vatsim" ? cBlue : mine ? cWhite : cPink;
-    Fill(dc, r, bg);
+    if (!dragCs.empty()) bg = dim ? cGrey : cGreen;
+    ::Fill(dc, r, bg);
 
     // The SID (departures) and STAR (arrivals) columns always fit the longest name: five letters, a
     // digit and a letter ("XOMBA2M"), measured in the bold font with a little margin each side.
@@ -1212,6 +1224,7 @@ LRESULT StripWindows::BayProc(Win& w, UINT msg, WPARAM wp, LPARAM lp) {
             w.dragging = true;
             if (selected_ != w.press.cs) host_.send({{"type", "select"}, {"id", "es"}, {"callsign", w.press.cs}});
             selected_ = w.press.cs;
+            Invalidate();   // every window: the other strips turn grey while this one is moved
         }
         if (w.dragging) {
             int idx = (p.y - kTitleH - kPad + w.scroll) / (kStripH + kGap);
