@@ -753,11 +753,10 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     auto hit = [&](RECT h, const char* f) { w.hits.push_back({h, cs, f}); };
     hit(r, "strip");
 
-    // While a strip is being dragged (in any window) it is green and every other strip is grey, its
-    // coloured boxes (ET, handoff, coordination) in shades of grey too; on drop the colours return.
-    std::string dragCs;
-    for (auto& o : wins_)
-        if (o->dragging) dragCs = o->dragCs;
+    // While a strip is being dragged it is green and every other strip in the same window is grey, its
+    // coloured boxes (ET, handoff, coordination) in shades of grey too; other windows keep their
+    // colours. On drop the colours return.
+    std::string dragCs = w.dragging ? w.dragCs : std::string();
     bool dim = !dragCs.empty() && cs != dragCs;
     auto Fill = [dim](HDC d, RECT rc, COLORREF c) {
         if (dim) { int l = (GetRValue(c) * 2126 + GetGValue(c) * 7152 + GetBValue(c) * 722) / 10000; c = RGB(l, l, l); }
@@ -1224,7 +1223,7 @@ LRESULT StripWindows::BayProc(Win& w, UINT msg, WPARAM wp, LPARAM lp) {
             w.dragging = true;
             if (selected_ != w.press.cs) host_.send({{"type", "select"}, {"id", "es"}, {"callsign", w.press.cs}});
             selected_ = w.press.cs;
-            Invalidate();   // every window: the other strips turn grey while this one is moved
+            InvalidateRect(h, nullptr, FALSE);   // the other strips in this window turn grey
         }
         if (w.dragging) {
             int idx = (p.y - kTitleH - kPad + w.scroll) / (kStripH + kGap);
