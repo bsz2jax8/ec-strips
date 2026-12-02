@@ -589,8 +589,12 @@ void StripsPlugin::AddApproachFields(CFlightPlan& fp, const std::string& kind, j
     std::string entryAlt = CoShow(cs, "entryAlt", fp.GetEntryCoordinationAltitudeState(), std::to_string(fp.GetEntryCoordinationAltitude()));
     auto from = exitAltFrom_.find(cs);
     bool exitForCfl = from != exitAltFrom_.end() && from->second == "cfl";
+    auto efrom = entryAltFrom_.find(cs);
+    bool entryForEfl = efrom != entryAltFrom_.end() && efrom->second == "efl";
+    s["efl"] = fp.GetEntryCoordinationAltitude();
     s["coXfl"] = exitForCfl ? "" : exitAlt;
-    s["coCfl"] = exitForCfl ? exitAlt : (kind == "arr" ? entryAlt : "");
+    s["coEfl"] = entryForEfl ? entryAlt : "";
+    s["coCfl"] = exitForCfl ? exitAlt : (kind == "arr" && !entryForEfl ? entryAlt : "");
 
     // A cleared level asked from another controller: set it once they accept.
     if (auto pc = pendingCfl_.find(cs); pc != pendingCfl_.end()) {
@@ -665,11 +669,18 @@ std::string StripsPlugin::Coordinate(CFlightPlan& fp, const json& msg) {
         exitAltFrom_[cs] = "xfl";
         return asked("exitAlt", std::to_string(alt), ask(other ? tracker : NextControllerOf(fp), exitPt, alt));
     }
+    if (what == "efl") { // arrivals' entry level: agreed with the controller who tracks the flight
+        if (alt <= 2) return "No level picked.";
+        if (!other) return "You track " + cs + ", so there is nobody to agree its entry level with.";
+        entryAltFrom_[cs] = "efl";
+        return asked("entryAlt", std::to_string(alt), ask(tracker, entryPt, alt));
+    }
     if (what == "cfl") {
         if (alt < 0) return "No level picked.";
         auto request = [&](const std::string& to, bool exitSide) {
             if (alt <= 2) return std::string("APP and ILS can only be set for a flight you track.");
             if (exitSide) exitAltFrom_[cs] = "cfl";
+            else entryAltFrom_[cs] = "cfl";
             std::string e = asked(exitSide ? "exitAlt" : "entryAlt", std::to_string(alt), ask(to, exitSide ? exitPt : entryPt, alt));
             if (e.empty()) pendingCfl_[cs] = PendingCfl{alt, exitSide, GetTickCount64()};
             return e;
@@ -979,6 +990,7 @@ void StripsPlugin::OnFlightPlanDisconnect(CFlightPlan fp) {
     coWatch_.erase(cs);
     pendingCfl_.erase(cs);
     exitAltFrom_.erase(cs);
+    entryAltFrom_.erase(cs);
     agreedCfl_.erase(cs);
     exitOverride_.erase(cs);
     if (history_.count(cs)) return; // stays in History
@@ -1031,6 +1043,7 @@ void StripsPlugin::PurgeAll() {
     coWatch_.clear();
     pendingCfl_.clear();
     exitAltFrom_.clear();
+    entryAltFrom_.clear();
     agreedCfl_.clear();
     exitOverride_.clear();
     // Tablets and strip windows also drop what they keep themselves (ET, arrivals indent, order).

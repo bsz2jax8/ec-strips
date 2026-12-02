@@ -275,6 +275,7 @@ private:
     };
     std::map<std::string, PendingCfl> pendingCfl_;   // callsign -> cleared level waiting for the other controller
     std::map<std::string, std::string> exitAltFrom_; // callsign -> "cfl" or "xfl": which field asked the exit level
+    std::map<std::string, std::string> entryAltFrom_; // callsign -> "cfl" or "efl": which field asked the entry level
     // callsign -> (level agreed while another controller tracks it, EuroScope's cleared level then)
     std::map<std::string, std::pair<int, int>> agreedCfl_;
     std::map<std::string, std::string> exitOverride_; // callsign -> exit point picked inside my sector

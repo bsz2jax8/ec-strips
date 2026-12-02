@@ -881,14 +881,18 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
         Text(dc, xp.empty() ? L"\u2014" : Ws(xp), RECT{mid + 1, y1, x2 - 4, y2}, fBold_, cInk, DT_RIGHT | kTop);
         Text(dc, xt.empty() ? L"----" : Ws(xt), RECT{mid + 1, y2, x2 - 4, y3}, fNormal_, xt.empty() ? cLine : cInk, DT_RIGHT | kBot);
         hit(RECT{mid, top, x2, y3}, "faf");
-        if (!cflS.empty()) {
-            int cw = TextWidth(dc, Ws(cflS), fRwy_), c = (x1 + x2) / 2;
-            shade(CoColor(Str(s, "coCfl")), RECT{c - cw / 2 - 3, y3 + 1, c + cw / 2 + 3, y4 + 1});
-            Text(dc, Ws(cflS), RECT{x1 + 2, y3, x2 - 2, y4}, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
-        } else {
-            Text(dc, L"CFL", RECT{x1 + 2, y3, x2 - 2, y4}, fNormal_, cLine, DT_CENTER | kBot);
-        }
-        hit(RECT{x1, y3, x2, bot}, "cfl");
+        // Entry level (the level agreed for the sector entry) bottom left, CFL centred: as in the departures.
+        std::string efl = Level3(Int(s, "efl"));
+        int cw = cflS.empty() ? TextWidth(dc, L"CFL", fNormal_) : TextWidth(dc, Ws(cflS), fRwy_);
+        int cc = (x1 + x2) / 2 + 4, half = (cw + 1) / 2, cl = cc - half - 3;
+        if (!cflS.empty()) shade(CoColor(Str(s, "coCfl")), RECT{cl + 1, y3 + 1, cc + half + 2, y4 + 1});
+        RECT cr{cl + 3, y3, cc + half + 1, y4};
+        if (cflS.empty()) Text(dc, L"CFL", cr, fNormal_, cLine, DT_CENTER | kBot);
+        else Text(dc, Ws(cflS), cr, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
+        if (!efl.empty()) shade(CoColor(Str(s, "coEfl")), RECT{tx - 2, y4 - 15, tx + TextWidth(dc, Ws(efl), fNormal_) + 2, y4 + 1});
+        Text(dc, efl.empty() ? L"XFL" : Ws(efl), RECT{tx, y3, cl, y4}, fNormal_, efl.empty() ? cLine : cInk, DT_LEFT | kBot);
+        hit(RECT{x1, y3, cl, bot}, "efl");
+        hit(RECT{cl, y3, x2, bot}, "cfl");
     } else {
         std::string lbl = arr ? "ETA" : over ? "EST" : "EOBT";
         std::string t = arr ? Str(s, "eta") : over ? Str(s, "entryTime") : Str(s, "eobt");
@@ -1487,6 +1491,7 @@ void StripWindows::OnClick(Win& w, const Hit& hit, POINT) {
     else if (f == "entry") PopupPoints(hit.cs, false, a);
     else if (f == "exit") PopupPoints(hit.cs, true, a);
     else if (f == "xfl") PopupXfl(hit.cs, a);
+    else if (f == "efl") PopupXfl(hit.cs, a, true);
     else if (f == "fp") host_.openFlightPlan(hit.cs);
     else if (f == "rwy") PopupRunway(hit.cs, "", a);
     else if (f == "note") PopupNote(hit.cs, a);
@@ -1847,13 +1852,13 @@ void StripWindows::PopupPoints(const std::string& cs, bool exit, RECT a) {
 
 // Approach set, departures: the exit level. Any change is a request to the next controller
 // (or to the controller who tracks the flight).
-void StripWindows::PopupXfl(const std::string& cs, RECT a) {
+void StripWindows::PopupXfl(const std::string& cs, RECT a, bool entry) {
     json* s = Find(cs);
-    if (!s || !Tracked(cs, L"exit level")) return;
-    int cur = Int(*s, "xfl");
+    if (!s || !Tracked(cs, entry ? L"entry level" : L"exit level")) return;
+    int cur = Int(*s, entry ? "efl" : "xfl");
     auto levels = CflChoices();
     PopSpec p;
-    p.title = Ws(cs) + L" · EXIT LEVEL";
+    p.title = Ws(cs) + (entry ? L" · ENTRY LEVEL" : L" · EXIT LEVEL");
     p.cols = 1;
     p.width = 220;
     p.items.push_back({0, L"LEVEL"});
@@ -1865,13 +1870,13 @@ void StripWindows::PopupXfl(const std::string& cs, RECT a) {
         it.label = Ws(Level3(levels[i]));
         it.wide = true;
         it.cur = levels[i] == cur;
-        if (it.cur || (p.scrollTo < 0 && levels[i] == 12000)) p.scrollTo = (int)p.items.size();
+        if (it.cur || (p.scrollTo < 0 && levels[i] == (entry ? 10000 : 12000))) p.scrollTo = (int)p.items.size();
         if (it.cur) p.scrollTo = (int)p.items.size();
         p.items.push_back(it);
     }
-    p.onPick = [this, cs, levels, cur](int id, const std::string&) {
+    p.onPick = [this, cs, levels, cur, entry](int id, const std::string&) {
         if (id < 101 || id >= 100 + (int)levels.size() || levels[id - 100] == cur) return;
-        Coord(cs, "xfl", "", levels[id - 100]);
+        Coord(cs, entry ? "efl" : "xfl", "", levels[id - 100]);
     };
     OpenPopup(std::move(p), a);
 }
