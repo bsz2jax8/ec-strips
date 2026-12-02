@@ -41,7 +41,10 @@ constexpr int kPad = 4;
 constexpr int kEdge = 6;
 constexpr int kIndent = 18;
 constexpr int kGrip = 24, kTime = 70, kTimeArr = 52, kProc = 76, kNote = 64;
+constexpr int kAppArrTime = 96, kAppCol5 = 52; // Approach set: arrivals' time box, ADES / exit point column
 constexpr int kBayMinW = 400, kBarMinW = 300;
+int gStsMin = 0; // width of "TAKE OFF" in the normal font plus a margin, measured on first paint
+
 constexpr int kOk = 1, kClear = 2, kLand = 3;
 
 // ---- colours (same as the tablet's V2 design)
@@ -55,6 +58,11 @@ constexpr COLORREF cBtn = RGB(0xc3, 0xcc, 0xd9), cBtnLine = RGB(0x6e, 0x7c, 0x92
 constexpr COLORREF cGrey = RGB(0x97, 0x9e, 0xa8); // released strips
 constexpr COLORREF cFits = RGB(0xff, 0xe3, 0x8f); // procedures that fit the route, in the SID / STAR popup
 constexpr COLORREF cTimerLine = RGB(0x3a, 0x44, 0x75), cGo = RGB(0x3f, 0xae, 0x5a), cGoDark = RGB(0x2a, 0x7d, 0x3f);
+// Coordination: my request waiting (pink, stronger than a pink strip); accepted is yellow, refused red-orange.
+constexpr COLORREF cCoReq = RGB(0xe0, 0x70, 0xb0), cCoRef = RGB(0xf0, 0x52, 0x2a);
+COLORREF CoColor(const std::string& st) {
+    return st == "req" ? cCoReq : st == "acc" ? cYellow : st == "ref" ? cCoRef : CLR_INVALID;
+}
 
 const wchar_t* kWinClass = L"ECStripsBay";
 const wchar_t* kPopClass = L"ECStripsPopup";
@@ -178,6 +186,12 @@ std::string Level3(int feet) {
     char buf[16];
     snprintf(buf, sizeof(buf), "%03d", feet / 100);
     return buf;
+}
+// Approach set: EuroScope's special cleared levels 1 (cleared for the approach, e.g. ILS) and 2 (visual).
+std::string AppLevel(int feet) {
+    if (feet == 1) return "APP";
+    if (feet == 2) return "VA";
+    return Level3(feet);
 }
 std::string FormatLevel(int feet, int ta) {
     if (feet <= 0) return "";
@@ -411,7 +425,7 @@ void StripWindows::CreateWins() {
             RECT saved{x, y, x + cw, y + ch};
             if (MonitorFromRect(&saved, MONITOR_DEFAULTTONULL)) r = saved;
         }
-        int width = std::max<int>(r.right - r.left, w.id == "bar" ? kBarMinW : kBayMinW);
+        int width = std::max<int>(r.right - r.left, MinWidth(w));
         int height = w.folded ? kTitleH : (w.id == "bar" ? BarHeight(w, width) : std::max<int>(r.bottom - r.top, 120));
         SetWindowPos(w.hwnd, nullptr, r.left, r.top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         ShowWindow(w.hwnd, SW_SHOWNOACTIVATE);
@@ -486,6 +500,12 @@ void StripWindows::OnMessage(const json& msg) {
     std::string t = Str(msg, "type");
     if (t == "welcome") {
         controller_ = Str(msg, "controller");
+        if (!setPicked_) {
+            std::string c = Up(controller_);
+            auto ends = [&](const char* x) { size_t n = strlen(x); return c.size() >= n && c.compare(c.size() - n, n, x) == 0; };
+            set_ = ends("_APP") || ends("_DEP") ? "app" : "twr";
+            FitToSet();
+        }
         if (Int(msg, "arrivalRange") > 0) arrivalRange_ = Int(msg, "arrivalRange");
         transitionAltitude_ = Int(msg, "transitionAltitude");
         airportList_.clear();
@@ -774,8 +794,16 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     static int procMin = 0;
     if (!procMin) procMin = TextWidth(dc, L"WWWWW8W", fBold_) + 12;
     int procW = std::max(kProc, procMin), noteW = std::max(kNote, procMin);
-    int x0 = r.left, x1 = x0 + kGrip, x2 = x1 + (arr ? kTimeArr : kTime), x5 = r.right, x4 = x5 - noteW,
-        x3 = over ? x4 : x4 - procW;
+    // Approach set (not for overflights): one more column before NOTE (ADES, or the exit point).
+    bool app = set_ == "app" && !over;
+    int x0 = r.left, x1 = x0 + kGrip, x5 = r.right, x2, x3, x4, xN = x5;
+    if (!app) { x2 = x1 + (arr ? kTimeArr : kTime); x4 = x5 - noteW; x3 = over ? x4 : x4 - procW; }
+    else {
+        // Departures' fifth column also holds STS, so it is at least as wide as the longest ground state.
+        if (!gStsMin) gStsMin = TextWidth(dc, L"TAKE OFF", fNormal_) + 6;
+        x2 = x1 + kAppArrTime; xN = x5 - noteW;
+        x4 = xN - (dep ? std::max(kNote, gStsMin) : kAppCol5); x3 = x4 - procW;
+    }
     int top = r.top, bot = r.bottom;
     // The three rows.
     const int y1 = top + 2, y2 = top + 21, y3 = top + 36, y4 = bot - 3; // clear of the border
@@ -805,7 +833,63 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     VLine(dc, x1, top, bot, cLine);
 
     // Time box: EOBT (from the flight plan) / ETA (live) / EST (live), the time, ET; CFL bottom right.
-    {
+    // Approach set: departures exit point + time, exit level + CFL; arrivals entry point + time,
+    // exit point (or STAR's last point / FAF) + time, CFL below. Coordination shades only the text.
+    auto shade = [&](COLORREF c, RECT t) { if (c != CLR_INVALID) Fill(dc, t, c); };
+    std::string cflS = AppLevel(Str(s, "coCfl") == "req" && Int(s, "cflRequested") ? Int(s, "cflRequested") : Int(s, "cfl"));
+    if (app && dep) {
+        // Exit point + time | EOBT + time (or the ET, in yellow); exit level left and CFL centred below.
+        int tx = x1 + 4, mid = x1 + (x2 - x1) / 2;
+        std::string xp = Str(s, "exitPoint"), xt = Str(s, "exitPointTime"), xfl = Level3(Int(s, "xfl"));
+        if (!xp.empty())
+            shade(CoColor(Str(s, "coExit")), RECT{tx - 2, top + 2, tx + std::min(TextWidth(dc, Ws(xp), fBold_), mid - 3 - tx) + 2, y2});
+        Text(dc, xp.empty() ? L"\u2014" : Ws(xp), RECT{tx, y1, mid - 1, y2}, fBold_, cInk, DT_LEFT | kTop);
+        Text(dc, xt.empty() ? L"----" : Ws(xt), RECT{tx, y2, mid - 1, y3}, fNormal_, xt.empty() ? cLine : cInk, DT_LEFT | kBot);
+        Text(dc, L"EOBT", RECT{mid + 1, y1, x2 - 4, y2}, fNormal_, cInk, DT_RIGHT | kTop);
+        auto et = et_.find(cs);
+        if (et != et_.end() && !et->second.empty()) {
+            int ew = TextWidth(dc, Ws(et->second), fBold_);
+            Fill(dc, RECT{x2 - 7 - ew, y2 + 1, x2 - 2, y3 + 1}, cYellow);
+            Text(dc, Ws(et->second), RECT{mid + 1, y2, x2 - 4, y3}, fBold_, cInk, DT_RIGHT | kBot);
+        } else {
+            std::string eobt = Str(s, "eobt");
+            Text(dc, eobt.empty() ? L"----" : Ws(eobt), RECT{mid + 1, y2, x2 - 4, y3}, fNormal_, eobt.empty() ? cLine : cInk, DT_RIGHT | kBot);
+        }
+        int cw = cflS.empty() ? TextWidth(dc, L"CFL", fNormal_) : TextWidth(dc, Ws(cflS), fRwy_);
+        int cc = (x1 + x2) / 2 + 4, half = (cw + 1) / 2, cl = cc - half - 3;
+        if (!cflS.empty()) shade(CoColor(Str(s, "coCfl")), RECT{cl + 1, y3 + 1, cc + half + 2, y4 + 1});
+        RECT cr{cl + 3, y3, cc + half + 1, y4};
+        if (cflS.empty()) Text(dc, L"CFL", cr, fNormal_, cLine, DT_CENTER | kBot);
+        else Text(dc, Ws(cflS), cr, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
+        if (!xfl.empty()) shade(CoColor(Str(s, "coXfl")), RECT{tx - 2, y4 - 15, tx + TextWidth(dc, Ws(xfl), fNormal_) + 2, y4 + 1});
+        Text(dc, xfl.empty() ? L"XFL" : Ws(xfl), RECT{tx, y3, cl, y4}, fNormal_, xfl.empty() ? cLine : cInk, DT_LEFT | kBot);
+        hit(RECT{x1, top, mid, y3}, "exit");
+        hit(RECT{mid, top, x2, y3}, "et");
+        hit(RECT{x1, y3, cl, bot}, "xfl");
+        hit(RECT{cl, y3, x2, bot}, "cfl");
+    } else if (app) {
+        int tx = x1 + 4, mid = x1 + (x2 - x1) / 2;
+        std::string ep = Str(s, "entryPoint"), ept = Str(s, "entryPointTime");
+        if (!ep.empty())
+            shade(CoColor(Str(s, "coEntry")), RECT{tx - 2, top + 2, tx + std::min(TextWidth(dc, Ws(ep), fBold_), mid - 3 - tx) + 2, y2});
+        Text(dc, ep.empty() ? L"\u2014" : Ws(ep), RECT{tx, y1, mid - 1, y2}, fBold_, cInk, DT_LEFT | kTop);
+        Text(dc, ept.empty() ? L"----" : Ws(ept), RECT{tx, y2, mid - 1, y3}, fNormal_, ept.empty() ? cLine : cInk, DT_LEFT | kBot);
+        hit(RECT{x1, top, mid, y3}, "entry");
+        auto fa = faf_.find(cs);
+        bool custom = fa != faf_.end() && !fa->second.empty();
+        std::string xp = custom ? "FAF" : Str(s, "exitPoint"), xt = custom ? fa->second : Str(s, "exitPointTime");
+        Text(dc, xp.empty() ? L"\u2014" : Ws(xp), RECT{mid + 1, y1, x2 - 4, y2}, fBold_, cInk, DT_RIGHT | kTop);
+        Text(dc, xt.empty() ? L"----" : Ws(xt), RECT{mid + 1, y2, x2 - 4, y3}, fNormal_, xt.empty() ? cLine : cInk, DT_RIGHT | kBot);
+        hit(RECT{mid, top, x2, y3}, "faf");
+        if (!cflS.empty()) {
+            int cw = TextWidth(dc, Ws(cflS), fRwy_), c = (x1 + x2) / 2;
+            shade(CoColor(Str(s, "coCfl")), RECT{c - cw / 2 - 3, y3 + 1, c + cw / 2 + 3, y4 + 1});
+            Text(dc, Ws(cflS), RECT{x1 + 2, y3, x2 - 2, y4}, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
+        } else {
+            Text(dc, L"CFL", RECT{x1 + 2, y3, x2 - 2, y4}, fNormal_, cLine, DT_CENTER | kBot);
+        }
+        hit(RECT{x1, y3, x2, bot}, "cfl");
+    } else {
         std::string lbl = arr ? "ETA" : over ? "EST" : "EOBT";
         std::string t = arr ? Str(s, "eta") : over ? Str(s, "entryTime") : Str(s, "eobt");
         int tx = x1 + 4;
@@ -888,8 +972,48 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
     }
     VLine(dc, x3, top, bot, cLine);
 
+    // NOTE in a whole column, wrapped and centred (OTHERS, and the Approach set's last column).
+    auto noteFull = [&](int xa, int xb) {
+        std::string note = Str(s, "scratch");
+        RECT nr{xa + 1, top + 1, xb - 1, bot - 1};
+        if (_stricmp(note.c_str(), "LAND") == 0) Fill(dc, nr, cYellow);
+        RECT calc{nr.left + 2, 0, nr.right - 2, 0};
+        std::wstring wn = Ws(note);
+        SelectObject(dc, fNormal_);
+        DrawTextW(dc, wn.c_str(), (int)wn.size(), &calc, DT_CENTER | DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
+        int th = std::min<int>(calc.bottom, nr.bottom - nr.top);
+        RECT tr{nr.left + 2, nr.top + (nr.bottom - nr.top - th) / 2, nr.right - 2, nr.bottom};
+        Text(dc, wn, tr, fNormal_, cInk, DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS);
+        hit(RECT{xa, top, xb, bot}, "note");
+    };
+    if (app) {
+        // SID or STAR, STAND, RWY | exit point (departures) or ADES (arrivals) | NOTE
+        RECT pr{x3 + 2, top, x4 - 2, bot};
+        std::string proc = ProcName(Str(s, dep ? "sid" : "star"));
+        Text(dc, proc.empty() ? (dep ? L"SID" : L"STAR") : Ws(proc), RECT{pr.left, y1, pr.right, y2}, fBold_,
+             proc.empty() ? cLine : cInk, DT_CENTER | kTop);
+        hit(RECT{x3, top, x4, y2}, "rwy");
+        drawStand(RECT{pr.left, y2, pr.right, y3});
+        Text(dc, Ws(rwy.empty() ? "-" : rwy), RECT{pr.left, y3 - 2, pr.right, y4 + 1}, fRwy_, cInk, DT_CENTER | DT_BOTTOM | DT_SINGLELINE);
+        hit(RECT{x3, y3, x4, bot}, "rwy");
+        VLine(dc, x4, top, bot, cLine);
+        std::string c5 = dep ? Str(s, "exitPoint") : Str(s, "ades");
+        Text(dc, c5.empty() ? L"\u2014" : Ws(c5), RECT{x4 + 2, y1, xN - 2, y2}, fBold_, cInk, DT_CENTER | kTop);
+        if (!dep) hit(RECT{x4, top, xN, y2}, "info");
+        if (dep) { // STS on the bottom row, as in the Tower set's departures
+            int mid = top + kStripH / 2;
+            std::string gs = Str(s, "groundState");
+            std::string lbl = gs.empty() || GroundLabel(gs) == "NONE" ? "STS" : GroundLabel(gs);
+            RECT sr{x4 + 1, mid, xN - 1, bot - 1};
+            if (!gs.empty()) Fill(dc, sr, cYellow);
+            Text(dc, Ws(lbl), RECT{sr.left, sr.top, sr.right, y4}, fNormal_, cInk, DT_CENTER | kBot);
+            hit(RECT{x4, mid, xN, bot}, "sts");
+        }
+        VLine(dc, xN, top, bot, cLine);
+        noteFull(xN, x5);
+    }
     // Departures: SID, STAND, RWY. Arrivals: COPN, EuroScope's time over it, RWY. Overflights: none.
-    if (!over) {
+    if (!over && !app) {
         RECT pr{x3 + 2, top, x4 - 2, bot};
         if (dep) {
             std::string sid = ProcName(Str(s, "sid"));
@@ -917,7 +1041,7 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
 
     // Right column. Departures: NOTE on top (yellow for LAND), STS at the bottom (yellow when set).
     // Arrivals: STAND in the middle, NOTE at the bottom. Overflights: NOTE takes the whole column.
-    {
+    if (!app) {
         std::string note = Str(s, "scratch");
         bool land = _stricmp(note.c_str(), "LAND") == 0;
         if (dep) {
@@ -944,16 +1068,7 @@ int StripWindows::PaintStrip(Win& w, HDC dc, const json& s, int y, int width) {
             Text(dc, Ws(note), RECT{nr.left + 2, nr.top, nr.right - 2, nr.bottom}, fNormal_, cInk, DT_CENTER | kBot);
             hit(RECT{x4, y3, x5, bot}, "note");
         } else {
-            RECT nr{x4 + 1, top + 1, x5 - 1, bot - 1};
-            if (land) Fill(dc, nr, cYellow);
-            RECT calc{nr.left + 2, 0, nr.right - 2, 0};
-            std::wstring wn = Ws(note);
-            SelectObject(dc, fNormal_);
-            DrawTextW(dc, wn.c_str(), (int)wn.size(), &calc, DT_CENTER | DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
-            int th = std::min<int>(calc.bottom, nr.bottom - nr.top);
-            RECT tr{nr.left + 2, nr.top + (nr.bottom - nr.top - th) / 2, nr.right - 2, nr.bottom};
-            Text(dc, wn, tr, fNormal_, cInk, DT_CENTER | DT_WORDBREAK | DT_END_ELLIPSIS);
-            hit(RECT{x4, top, x5, bot}, "note");
+            noteFull(x4, x5);
         }
     }
 
@@ -1001,6 +1116,7 @@ std::vector<Part> WeatherParts(const std::string& metar, const std::string& arr,
 }
 constexpr int kClockW = 210;  // clock, UTC, HISTORY n
 constexpr int kTimersW = 2 * 62;
+constexpr int kSetTwrW = 66, kSetW = 66 + 92; // TOWER / APPROACH switch
 } // namespace
 
 // Rows the bar needs at this width: the same wrapping as PaintBar.
@@ -1019,7 +1135,9 @@ int StripWindows::BarHeight(Win& w, int width) {
     int rows = 1, x = 10 + kClockW + 14;
     if (x + wxw > width - 10) { ++rows; x = 10; }
     x += wxw + 6;
-    if (x + kTimersW > width - 10) ++rows;
+    if (x + kTimersW > width - 10) { ++rows; x = 10; }
+    x += kTimersW + 8;
+    if (x + kSetW > width - 10) ++rows;
     return kTitleH + 8 + rows * 34;
 }
 
@@ -1102,9 +1220,45 @@ void StripWindows::PaintBar(Win& w, HDC dc, RECT rc) {
         w.hits.push_back({b, "", i == 0 ? "wtc0" : "wtc1"});
         x += 62;
     }
+    // Strip set: TOWER / APPROACH
+    x += 8;
+    if (x + kSetW > W - 10) { x = 10; y += rowH; }
+    {
+        RECT all{x, y + 1, x + kSetW, y + 30}, tw{x, y + 1, x + kSetTwrW, y + 30}, ap{x + kSetTwrW, y + 1, x + kSetW, y + 30};
+        Fill(dc, all, cTimerBg);
+        Fill(dc, set_ == "app" ? ap : tw, cHead);
+        Frame(dc, all, cTimerLine);
+        VLine(dc, x + kSetTwrW, y + 1, y + 30, cTimerLine);
+        Text(dc, L"TOWER", tw, fSmall_, set_ == "app" ? cUiMuted : cInk, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        Text(dc, L"APPROACH", ap, fSmall_, set_ == "app" ? cInk : cUiMuted, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        w.hits.push_back({tw, "", "set_twr"});
+        w.hits.push_back({ap, "", "set_app"});
+    }
     for (int i = 0; i < 2; ++i) // resize marks on the right edge
         Fill(dc, RECT{W - 4, rc.bottom / 2 - 8 + i * 6, W - 2, rc.bottom / 2 - 4 + i * 6}, cTimerLine);
     Frame(dc, rc, RGB(0x0d, 0x11, 0x18));
+}
+
+// The Approach set adds a column (and a wider time box for arrivals), so its bays need more room for
+// the callsign column to keep the same minimum as in the Tower set.
+int StripWindows::MinWidth(const Win& w) const {
+    if (w.id == "bar") return kBarMinW;
+    if (set_ != "app") return kBayMinW;
+    if (w.id == "arr") return kBayMinW + (kAppArrTime - kTimeArr) + kAppCol5;
+    if (w.id == "dep") return kBayMinW + (kAppArrTime - kTime) + std::max(kNote, gStsMin ? gStsMin : 80);
+    return kBayMinW;
+}
+
+void StripWindows::FitToSet() {
+    for (auto& p : wins_) {
+        Win& w = *p;
+        if (!w.hwnd) continue;
+        RECT r;
+        GetWindowRect(w.hwnd, &r);
+        int need = MinWidth(w);
+        if (r.right - r.left < need)
+            SetWindowPos(w.hwnd, nullptr, 0, 0, need, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 }
 
 // ===========================================================================
@@ -1171,7 +1325,7 @@ LRESULT StripWindows::BayProc(Win& w, UINT msg, WPARAM wp, LPARAM lp) {
         break;
     case WM_GETMINMAXINFO: {
         auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
-        mm->ptMinTrackSize.x = isBar ? kBarMinW : kBayMinW;
+        mm->ptMinTrackSize.x = MinWidth(w);
         if (w.folded) { mm->ptMinTrackSize.y = mm->ptMaxTrackSize.y = kTitleH; }
         else if (isBar) mm->ptMinTrackSize.y = kTitleH + 8 + 34;
         else mm->ptMinTrackSize.y = 120;
@@ -1305,6 +1459,13 @@ void StripWindows::OnClick(Win& w, const Hit& hit, POINT) {
         if (wtc_[i].go) { wtc_[i] = Timer{}; Invalidate(); return; }
         return PopupWtc(i, a);
     }
+    if (hit.field == "set_twr" || hit.field == "set_app") {
+        set_ = hit.field == "set_app" ? "app" : "twr";
+        setPicked_ = true;
+        FitToSet();
+        Invalidate();
+        return;
+    }
     if (hit.cs.empty()) return;
     if (selected_ != hit.cs) host_.send({{"type", "select"}, {"id", "es"}, {"callsign", hit.cs}}); // ASEL in EuroScope
     selected_ = hit.cs;
@@ -1323,6 +1484,9 @@ void StripWindows::OnClick(Win& w, const Hit& hit, POINT) {
     else if (f == "info") PopupInfo(hit.cs, a);
     else if (f == "ssr") PopupSsr(hit.cs, a);
     else if (f == "cfl") PopupCfl(hit.cs, a);
+    else if (f == "entry") PopupPoints(hit.cs, false, a);
+    else if (f == "exit") PopupPoints(hit.cs, true, a);
+    else if (f == "xfl") PopupXfl(hit.cs, a);
     else if (f == "fp") host_.openFlightPlan(hit.cs);
     else if (f == "rwy") PopupRunway(hit.cs, "", a);
     else if (f == "note") PopupNote(hit.cs, a);
@@ -1583,11 +1747,25 @@ void StripWindows::PopupCfl(const std::string& cs, RECT a) {
     p.width = 220;
     auto levels = CflChoices();
     int cur = Int(*s, "cfl");
-    bool over = Str(*s, "kind") == "over";
-    auto label = [](int ft) { std::string l = Level3(ft); return l.empty() ? std::wstring(L"NONE") : Ws(l); }; // 050, 120
+    std::string kind = Str(*s, "kind");
+    bool over = kind == "over";
+    // Approach set: arrivals get one APP button (cleared for the approach) instead of INITIAL CLIMB,
+    // and every pick goes through the plugin's coordination rules.
+    bool app = set_ == "app" && !over, appArr = app && kind == "arr";
+    if (app && !Tracked(cs, L"cleared level")) return;
+    auto label = [](int ft) { std::string l = AppLevel(ft); return l.empty() ? std::wstring(L"NONE") : Ws(l); }; // 050, 120
+    if (appArr) {
+        p.items.push_back({0, L"APPROACH"});
+        PopItem it;
+        it.id = 2000;
+        it.label = L"APP";
+        it.big = true;
+        it.cur = cur == 1;
+        p.items.push_back(it);
+    }
     // INITIAL CLIMB: three large quick picks (not for OTHERS). Then every level in a scrolling
     // list, highest on top, like EuroScope's own; it opens on the current level (else 050).
-    if (!over) {
+    if (!over && !appArr) {
         p.items.push_back({0, L"INITIAL CLIMB"});
         for (int i = 0; i < 3; ++i) {
             PopItem it;
@@ -1598,7 +1776,7 @@ void StripWindows::PopupCfl(const std::string& cs, RECT a) {
             p.items.push_back(it);
         }
     }
-    p.items.push_back({0, over ? L"LEVEL" : L"ANY LEVEL"});
+    p.items.push_back({0, over || appArr ? L"LEVEL" : L"ANY LEVEL"});
     p.scrollFrom = (int)p.items.size();
     p.scrollH = 7 * 29;
     for (int i = (int)levels.size() - 1; i >= 0; --i) {
@@ -1611,9 +1789,89 @@ void StripWindows::PopupCfl(const std::string& cs, RECT a) {
         if (it.cur) p.scrollTo = (int)p.items.size();
         p.items.push_back(it);
     }
-    p.onPick = [this, cs, levels](int id, const std::string&) {
-        if (id >= 1000 && id < 1003) Edit(cs, {{"cfl", kInitialClimb[id - 1000]}});
-        if (id >= 100 && id < 100 + (int)levels.size()) Edit(cs, {{"cfl", levels[id - 100]}});
+    p.onPick = [this, cs, levels, app](int id, const std::string&) {
+        int lvl = id == 2000 ? 1 : id >= 1000 && id < 1003 ? kInitialClimb[id - 1000]
+                : id >= 100 && id < 100 + (int)levels.size() ? levels[id - 100] : -1;
+        if (lvl < 0) return;
+        if (app) Coord(cs, "cfl", "", lvl);
+        else Edit(cs, {{"cfl", lvl}});
+    };
+    OpenPopup(std::move(p), a);
+}
+
+bool StripWindows::Tracked(const std::string& cs, const wchar_t* what) {
+    json* s = Find(cs);
+    std::string t = s ? Str(*s, "tracking") : "";
+    if (t == "me" || t == "other") return true;
+    host_.say(cs + " is not tracked by anyone, so the " + A(what) + " cannot be changed.");
+    return false;
+}
+
+void StripWindows::Coord(const std::string& cs, const char* what, const std::string& point, int alt) {
+    host_.send({{"type", "coord"}, {"id", "es"}, {"callsign", cs}, {"what", what}, {"point", point}, {"alt", alt}});
+}
+
+// Approach set: the route's points still ahead, with EuroScope's time over each. Entry point
+// (arrivals) or exit point (departures); the plugin decides whether the pick is set at once or
+// requested from another controller.
+void StripWindows::PopupPoints(const std::string& cs, bool exit, RECT a) {
+    json* s = Find(cs);
+    if (!s || !Tracked(cs, exit ? L"exit point" : L"entry point")) return;
+    std::string cur = Str(*s, exit ? "exitPoint" : "entryPoint");
+    std::vector<std::string> names;
+    PopSpec p;
+    p.title = Ws(cs) + (exit ? L" · EXIT POINT" : L" · ENTRY POINT");
+    p.cols = 1;
+    p.width = 240;
+    p.accent = exit ? cOrange : cCyan;
+    if (s->contains("points") && (*s)["points"].is_array())
+        for (auto& q : (*s)["points"]) {
+            if (!q.is_array() || q.size() < 3 || !q[0].is_string()) continue;
+            PopItem it;
+            it.id = 100 + (int)names.size();
+            it.label = Ws(q[0].get<std::string>());
+            std::string t = q[1].is_string() ? q[1].get<std::string>() : "";
+            bool in = q[2].is_boolean() && q[2].get<bool>();
+            it.sub = Ws(t) + (exit ? (in ? L"  in your sector" : L"  beyond your sector") : L"");
+            it.cur = q[0].get<std::string>() == cur;
+            names.push_back(q[0].get<std::string>());
+            p.items.push_back(it);
+        }
+    if (names.empty()) p.items.push_back({0, L"EuroScope gives no route points for this flight."});
+    p.onPick = [this, cs, names, exit, cur](int id, const std::string&) {
+        if (id < 100 || id >= 100 + (int)names.size() || names[id - 100] == cur) return;
+        Coord(cs, exit ? "exit" : "entry", names[id - 100], 0);
+    };
+    OpenPopup(std::move(p), a);
+}
+
+// Approach set, departures: the exit level. Any change is a request to the next controller
+// (or to the controller who tracks the flight).
+void StripWindows::PopupXfl(const std::string& cs, RECT a) {
+    json* s = Find(cs);
+    if (!s || !Tracked(cs, L"exit level")) return;
+    int cur = Int(*s, "xfl");
+    auto levels = CflChoices();
+    PopSpec p;
+    p.title = Ws(cs) + L" · EXIT LEVEL";
+    p.cols = 1;
+    p.width = 220;
+    p.items.push_back({0, L"LEVEL"});
+    p.scrollFrom = 1;
+    p.scrollH = 7 * 29;
+    for (int i = (int)levels.size() - 1; i >= 1; --i) {
+        PopItem it;
+        it.id = 100 + i;
+        it.label = Ws(Level3(levels[i]));
+        it.wide = true;
+        it.cur = levels[i] == cur;
+        if (it.cur || (p.scrollTo < 0 && levels[i] == 12000)) p.scrollTo = (int)p.items.size();
+        if (it.cur) p.scrollTo = (int)p.items.size();
+        p.items.push_back(it);
+    }
+    p.onPick = [this, cs, levels, cur](int id, const std::string&) {
+        if (id < 101 || id >= 100 + (int)levels.size() || levels[id - 100] == cur) return;
+        Coord(cs, "xfl", "", levels[id - 100]);
     };
     OpenPopup(std::move(p), a);
 }

@@ -242,6 +242,38 @@ private:
     void BroadcastOccupiedStands();
     std::string lastOccupied_;
     std::pair<std::string, std::string> CopnOf(EuroScopePlugIn::CFlightPlan& fp);
+
+    // ---- Approach strip set: route points, entry / exit point, exit level and their coordination
+    struct RoutePt {
+        std::string name;
+        int minutes = 0;       // from now
+        bool inSector = false; // EuroScope predicts me as the controller there
+        int index = 0;         // in the extracted route
+    };
+    std::vector<RoutePt> RoutePoints(EuroScopePlugIn::CFlightPlan& fp);
+    std::string NextControllerOf(EuroScopePlugIn::CFlightPlan& fp);
+    void AddApproachFields(EuroScopePlugIn::CFlightPlan& fp, const std::string& kind, nlohmann::json& s);
+    // "coord" requests from the strip windows: entry / exit point, cleared level, exit level.
+    std::string Coordinate(EuroScopePlugIn::CFlightPlan& fp, const nlohmann::json& msg);
+    // EuroScope's coordination states, watched so a strip can show "requested" (pink), and for 20 s
+    // "accepted" (yellow) or "refused" (red-orange) after a request of mine was answered.
+    struct CoWatch {
+        int state = 0;
+        bool askedByMe = false; // the last request seen was mine
+        ULONGLONG answeredAt = 0;
+    };
+    std::map<std::string, std::map<std::string, CoWatch>> coWatch_; // callsign -> entryPt / entryAlt / exitPt / exitAlt
+    std::string CoShow(const std::string& cs, const std::string& key, int state);
+    struct PendingCfl {
+        int alt = 0;
+        bool exitSide = false; // asked as exit level (departures) or as entry level (arrivals)
+        ULONGLONG at = 0;
+    };
+    std::map<std::string, PendingCfl> pendingCfl_;   // callsign -> cleared level waiting for the other controller
+    std::map<std::string, std::string> exitAltFrom_; // callsign -> "cfl" or "xfl": which field asked the exit level
+    // callsign -> (level agreed while another controller tracks it, EuroScope's cleared level then)
+    std::map<std::string, std::pair<int, int>> agreedCfl_;
+    std::map<std::string, std::string> exitOverride_; // callsign -> exit point picked inside my sector
     std::string EtaOf(EuroScopePlugIn::CFlightPlan& fp);
     std::string RealProcName(const std::string& apt, const std::string& name);
     bool IsProcToken(const std::string& apt, const std::string& token);

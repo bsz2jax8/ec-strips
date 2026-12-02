@@ -78,6 +78,10 @@ private:
     std::map<std::string, std::string> faf_;                // callsign -> time typed at FAF (arrivals), kept here only
     std::set<std::string> indent_;                          // arrivals bay: indent marker, kept here only
     std::string selected_;
+    // Strip set: "twr" (Tower) or "app" (Approach). Picked from my position when I log in
+    // (_APP, _DEP = Approach), switched with TOWER / APPROACH in the strip bar.
+    std::string set_ = "twr";
+    bool setPicked_ = false;
 
     std::vector<nlohmann::json> BayStrips(const std::string& bayId);
     static std::string BayOf(const nlohmann::json& s);
@@ -148,6 +152,13 @@ private:
     void LayoutPopup(HDC dc, int& height);
 
     void PopupCfl(const std::string& cs, RECT a);
+    // Approach set
+    void PopupPoints(const std::string& cs, bool exit, RECT a); // entry point (arrivals) / exit point (departures)
+    void PopupXfl(const std::string& cs, RECT a);
+    int MinWidth(const Win& w) const; // narrowest a window may get in the current strip set
+    void FitToSet();                  // widens bays that are too narrow for the current strip set
+    bool Tracked(const std::string& cs, const wchar_t* what); // false (and says so) when nobody tracks it
+    void Coord(const std::string& cs, const char* what, const std::string& point, int alt);
     void PopupRunway(const std::string& cs, std::string rwy, RECT a);
     void PopupNote(const std::string& cs, RECT a);
     void PopupSts(const std::string& cs, RECT a);

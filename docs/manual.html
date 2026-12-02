@@ -253,6 +253,7 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
     <a href="#departures" class="dep">Departures</a>
     <a href="#arrivals" class="arr">Arrivals</a>
     <a href="#others" class="oth">Others</a>
+    <a href="#approach">Approach</a>
     <a href="#stripbar">Strip bar</a>
     <a href="#commands">Commands</a>
     <a href="#trouble">Troubleshooting</a>
@@ -578,6 +579,43 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
   </div>
 </section>
 
+<!-- ================= APPROACH SET ================= -->
+<section id="approach">
+  <div class="sec-head"><span class="tag">APP</span><h2>Approach strips</h2></div>
+  <p class="intro">A second strip set for approach work. <b>TOWER / APPROACH</b> in the strip bar switches between the sets. The plugin picks Approach when you log in as _APP or _DEP, and Tower otherwise. Others look the same in both sets. In the Approach set, departures and arrivals have one more column (exit point or ADES) before a full-height NOTE column. Arrivals have no ET.</p>
+  <div class="card stack">
+    <div class="note"><b>Coordination.</b> When a change needs another controller, EuroScope sends them a coordination request. The changed text turns <b>pink</b> while you wait, <b>yellow</b> for 20 seconds when they accept, and <b>red-orange</b> for 20 seconds when they refuse (the old value stays). Only the text is shaded, like a callsign offered to you. If nobody tracks the aircraft, these fields cannot be changed.</div>
+    <h3 style="margin:14px 0">Arrivals ▼</h3>
+    <ul class="legend">
+      <li tabindex="0"><span class="num">1</span><div><div class="name">Entry point and time</div><div class="desc">The point where the aircraft enters your sector (EuroScope's COPN, else the first point EuroScope predicts in your sector), or its direct-to point when that lies beyond it. EuroScope's time over it below.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>List of the route's points ahead. Another controller tracks it: the point is requested from them. You track it: direct to that point.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">2</span><div><div class="name">Exit point and time</div><div class="desc">Where the aircraft leaves your sector, or the STAR's last point, with its time. A time you type replaces it as FAF.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Type a time at FAF. Right-click goes back to the point.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">3</span><div><div class="name">CFL</div><div class="desc">Cleared level, at the bottom between them. The list starts with one large <b>APP</b> button (EuroScope's cleared for the approach, for example ILS), then every level.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Pick a level. Another controller tracks it: the level is requested from them. You track it: set at once. APP can only be set when you track the aircraft.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">4</span><div><div class="name">STAR, STAND, RWY</div><div class="desc">As in the Tower set.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>STAR / RWY: runway and STAR. STAND: from Ground Radar (right-click: by hand).</span></div></div></div></li>
+      <li tabindex="0"><span class="num">5</span><div><div class="name">ADES and NOTE</div><div class="desc">Destination on top of its own column. NOTE takes the whole last column.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>ADES: airport info. NOTE: type, LAND, SET or CLEAR.</span></div></div></div></li>
+    </ul>
+    <h3 style="margin:14px 0">Departures ▲</h3>
+    <ul class="legend">
+      <li tabindex="0"><span class="num">1</span><div><div class="name">Marker ▲</div><div class="desc">Clearance received (CLR), as in the Tower set.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Shift the strip right or back.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">2</span><div><div class="name">Exit point and time</div><div class="desc">Where the aircraft leaves your sector (EuroScope's COPX), with EuroScope's time over it.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>List of the route's points ahead, each marked in your sector or beyond it. You track it: a point in your sector is set at once, a point beyond it is requested from the next controller. Another controller tracks it: requested from them.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">3</span><div><div class="name">EOBT or ET</div><div class="desc">On the right of the time box: EOBT with its time below. Once you set an ET, it shows there in yellow instead. Sorting by time uses the ET, otherwise the EOBT.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Set the ET, as in the Tower set.</span></div><div class="act"><span class="k"><svg><use href="#mR"/></svg>Right-click</span><span>Clear the ET.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">4</span><div><div class="name">Exit level</div><div class="desc">Smaller, not bold, bottom left: the level agreed for the exit point (EuroScope's exit coordination level).</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Pick a level. Every change is a request to the next controller (or to the controller who tracks it).</span></div></div></div></li>
+      <li tabindex="0"><span class="num">5</span><div><div class="name">CFL</div><div class="desc">Cleared level, centred at the bottom, with the INITIAL CLIMB buttons as in the Tower set.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>You track it: up to the exit level it is set at once; above the exit level it is requested from the next controller, and their yes also raises the exit level. Another controller tracks it: requested from them.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">6</span><div><div class="name">SID, STAND, RWY, exit point and STS, NOTE</div><div class="desc">SID column as in the Tower set. The next column shows the exit point again on top and STS on the bottom row, which works as in the Tower set (click = ground state, yellow once set). NOTE fills the whole last column.</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>SID / RWY: runway and SID. NOTE: type, LAND, SET or CLEAR.</span></div></div></div></li>
+    </ul>
+  </div>
+</section>
+
 <!-- ================= STRIP BAR ================= -->
 <section id="stripbar">
   <div class="sec-head"><span class="tag">BAR</span><h2>Strip bar</h2></div>
@@ -600,6 +638,8 @@ footer { padding-block: 48px 64px; color: var(--muted); font-size: 13px }
         <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Full METAR and ATIS text.</span></div></div></div></li>
       <li data-k="b3" tabindex="0"><span class="num">3</span><div><div class="name">Wake timers 1 and 2</div><div class="desc">Countdown in orange. At zero the box blinks green with GO!.</div>
         <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Start 2, 3 or 4 MIN (or RESET a running one). On GO!, a click clears it.</span></div></div></div></li>
+      <li tabindex="0"><span class="num">4</span><div><div class="name">TOWER / APPROACH</div><div class="desc">After the timers. Which strip set the windows show. Picked from your position when you log in (_APP, _DEP = Approach).</div>
+        <div class="acts"><div class="act"><span class="k"><svg><use href="#mL"/></svg>Click</span><span>Switch the set.</span></div></div></div></li>
     </ul>
   </div>
 </section>

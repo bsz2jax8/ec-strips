@@ -462,6 +462,203 @@ std::string StripsPlugin::EtaOf(CFlightPlan& fp) {
     return UtcIn(wait + eh * 60 + em);
 }
 
+// ---------------------------------------------------------------------------
+// Approach strip set: route points, entry / exit point, exit level, and their coordination
+// (EuroScope's COPN / COPX requests). The strip windows show these; tablets ignore them.
+
+// The route's points still ahead, with EuroScope's minutes to each and whether EuroScope predicts
+// me as the controller there (its position predictions give one controller per minute ahead).
+std::vector<StripsPlugin::RoutePt> StripsPlugin::RoutePoints(CFlightPlan& fp) {
+    std::vector<RoutePt> out;
+    CFlightPlanExtractedRoute r = fp.GetExtractedRoute();
+    CFlightPlanPositionPredictions pred = fp.GetPositionPredictions();
+    int pn = pred.GetPointsNumber();
+    CController myself = ControllerMyself();
+    std::string me = myself.IsController() ? Trim(Str(myself.GetPositionId())) : "";
+    for (int i = 0; i < r.GetPointsNumber(); ++i) {
+        int m = r.GetPointDistanceInMinutes(i);
+        std::string name = Trim(Str(r.GetPointName(i)));
+        if (m < 0 || name.empty()) continue;
+        RoutePt p;
+        p.name = name;
+        p.minutes = m;
+        p.index = i;
+        if (!me.empty() && pn > 0) p.inSector = Trim(Str(pred.GetControllerId(std::min(m, pn - 1)))) == me;
+        out.push_back(p);
+    }
+    return out;
+}
+
+// The controller after me: the coordinated next controller, else the first one EuroScope predicts.
+std::string StripsPlugin::NextControllerOf(CFlightPlan& fp) {
+    std::string c = Trim(Str(fp.GetCoordinatedNextController()));
+    if (!c.empty()) return c;
+    json next = NextControllers(fp);
+    return next.empty() ? std::string() : next[0].value("callsign", "");
+}
+
+// "req" while a request of mine waits; "acc" / "ref" for 20 s after it was answered; else "".
+std::string StripsPlugin::CoShow(const std::string& cs, const std::string& key, int st) {
+    CoWatch& w = coWatch_[cs][key];
+    ULONGLONG now = GetTickCount64();
+    bool answered = st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED ||
+                    st == COORDINATION_STATE_REFUSED;
+    if (st != w.state) {
+        if (st == COORDINATION_STATE_REQUESTED_BY_ME) { w.askedByMe = true; w.answeredAt = 0; }
+        else if (answered) { w.answeredAt = w.askedByMe ? now : 0; w.askedByMe = false; }
+        else { w.askedByMe = false; w.answeredAt = 0; }
+        w.state = st;
+    }
+    if (st == COORDINATION_STATE_REQUESTED_BY_ME) return "req";
+    if (answered && w.answeredAt && now - w.answeredAt < 20000) return st == COORDINATION_STATE_REFUSED ? "ref" : "acc";
+    return "";
+}
+
+void StripsPlugin::AddApproachFields(CFlightPlan& fp, const std::string& kind, json& s) {
+    std::string cs = Str(fp.GetCallsign());
+    auto pts = RoutePoints(fp);
+    auto find = [&](const std::string& name) -> const RoutePt* {
+        for (auto& p : pts) if (p.name == name) return &p;
+        return nullptr;
+    };
+    auto timeAt = [&](const std::string& name) { const RoutePt* p = find(name); return p ? UtcIn(p->minutes) : std::string(); };
+    json pj = json::array();
+    for (auto& p : pts) pj.push_back(json::array({p.name, UtcIn(p.minutes), p.inSector}));
+    s["points"] = pj;
+
+    // Entry point: the sector entry (EuroScope's COPN, else the first point in my sector); a
+    // direct-to point replaces it when it lies beyond the entry point.
+    std::string entry = Trim(Str(fp.GetEntryCoordinationPointName()));
+    if (entry.empty()) for (auto& p : pts) if (p.inSector) { entry = p.name; break; }
+    std::string dct = Trim(Str(fp.GetControllerAssignedData().GetDirectToPointName()));
+    const RoutePt *pe = find(entry), *pd = find(dct);
+    if (pd && (!pe || pd->index > pe->index)) entry = dct;
+    s["entryPoint"] = entry;
+    s["entryPointTime"] = timeAt(entry);
+
+    // Exit point: EuroScope's COPX, or one picked inside my sector; when EuroScope has none, the
+    // first point after my sector (departures) or the STAR's last point (arrivals).
+    std::string exit = Trim(Str(fp.GetExitCoordinationPointName()));
+    if (auto o = exitOverride_.find(cs); o != exitOverride_.end()) {
+        if (find(o->second)) exit = o->second;
+        else exitOverride_.erase(o); // passed
+    }
+    if (exit.empty()) {
+        if (kind == "arr") {
+            std::string star = Upper(Str(fp.GetFlightPlanData().GetStarName()));
+            CFlightPlanExtractedRoute r = fp.GetExtractedRoute();
+            for (int i = r.GetPointsNumber() - 1; !star.empty() && i >= 1; --i)
+                if (Upper(Str(r.GetPointAirwayName(i))) == star) { exit = Str(r.GetPointName(i)); break; }
+        } else {
+            bool in = false;
+            for (auto& p : pts) {
+                if (p.inSector) in = true;
+                else if (in) { exit = p.name; break; }
+            }
+            if (exit.empty()) exit = Trim(Str(fp.GetNextFirCopxPointName()));
+        }
+    }
+    s["exitPoint"] = exit;
+    s["exitPointTime"] = timeAt(exit);
+    s["xfl"] = fp.GetExitCoordinationAltitude();
+    s["nextController"] = NextControllerOf(fp);
+
+    s["coEntry"] = CoShow(cs, "entryPt", fp.GetEntryCoordinationPointState());
+    s["coExit"] = CoShow(cs, "exitPt", fp.GetExitCoordinationNameState());
+    std::string exitAlt = CoShow(cs, "exitAlt", fp.GetExitCoordinationAltitudeState());
+    std::string entryAlt = CoShow(cs, "entryAlt", fp.GetEntryCoordinationAltitudeState());
+    auto from = exitAltFrom_.find(cs);
+    bool exitForCfl = from != exitAltFrom_.end() && from->second == "cfl";
+    s["coXfl"] = exitForCfl ? "" : exitAlt;
+    s["coCfl"] = exitForCfl ? exitAlt : (kind == "arr" ? entryAlt : "");
+
+    // A cleared level asked from another controller: set it once they accept.
+    if (auto pc = pendingCfl_.find(cs); pc != pendingCfl_.end()) {
+        int st = pc->second.exitSide ? fp.GetExitCoordinationAltitudeState() : fp.GetEntryCoordinationAltitudeState();
+        int alt = pc->second.alt;
+        if (st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED) {
+            pendingCfl_.erase(pc);
+            if (fp.GetTrackingControllerIsMe()) fp.GetControllerAssignedData().SetClearedAltitude(alt);
+            else agreedCfl_[cs] = {alt, fp.GetClearedAltitude()};
+        } else if (st == COORDINATION_STATE_REFUSED || GetTickCount64() - pc->second.at > 10 * 60 * 1000) {
+            pendingCfl_.erase(pc);
+        } else if (st == COORDINATION_STATE_REQUESTED_BY_ME) {
+            s["cflRequested"] = alt;
+        }
+    }
+    // A level agreed while someone else tracks the flight: shown until EuroScope's own cleared
+    // level changes, and set in EuroScope once I track it.
+    if (auto ag = agreedCfl_.find(cs); ag != agreedCfl_.end()) {
+        if (fp.GetClearedAltitude() != ag->second.second) agreedCfl_.erase(ag);
+        else if (fp.GetTrackingControllerIsMe()) { fp.GetControllerAssignedData().SetClearedAltitude(ag->second.first); agreedCfl_.erase(ag); }
+        else s["cfl"] = ag->second.first;
+    }
+}
+
+// A request from the Approach strips:
+//   entry: another controller tracks it -> COPN request to them; I track it -> direct to.
+//   exit:  another controller tracks it -> request to them; I track it -> a point in my sector is
+//          set at once, a point beyond it is requested from the next controller.
+//   cfl:   another controller tracks it -> requested from them; my departure above its exit
+//          level -> requested from the next controller; otherwise set at once.
+//   xfl:   always a request, to the next controller (or to the one who tracks it).
+// Nobody tracks it: nothing happens.
+std::string StripsPlugin::Coordinate(CFlightPlan& fp, const json& msg) {
+    std::string cs = Str(fp.GetCallsign());
+    std::string what = msg.value("what", ""), point = Upper(Trim(msg.value("point", "")));
+    int alt = msg.value("alt", 0);
+    bool me = fp.GetTrackingControllerIsMe();
+    std::string tracker = Trim(Str(fp.GetTrackingControllerCallsign()));
+    bool other = !me && !tracker.empty();
+    if (!me && !other) return cs + " is not tracked by anyone, so nothing was changed.";
+    std::string kind;
+    if (!IsMine(fp, kind)) kind = "over";
+    json cur;
+    AddApproachFields(fp, kind, cur);
+    auto ask = [&](const std::string& to, const std::string& pt, int a) -> std::string {
+        if (to.empty()) return "No next controller is known for " + cs + ", so nothing was requested.";
+        if (pt.empty()) return "No coordination point is known for " + cs + ", so nothing was requested.";
+        return fp.InitiateCoordination(to.c_str(), pt.c_str(), a) ? "" : "EuroScope refused the request to " + to + ".";
+    };
+    if (what == "entry") {
+        if (point.empty()) return "No point picked.";
+        if (other) return ask(tracker, point, 0);
+        return fp.GetControllerAssignedData().SetDirectToPointName(point.c_str()) ? "" : "EuroScope refused the direct to " + point + ".";
+    }
+    if (what == "exit") {
+        if (point.empty()) return "No point picked.";
+        bool inSector = false;
+        for (auto& p : RoutePoints(fp)) if (p.name == point) inSector = p.inSector;
+        if (me && inSector) { exitOverride_[cs] = point; return ""; }
+        exitOverride_.erase(cs);
+        return ask(other ? tracker : NextControllerOf(fp), point, 0);
+    }
+    bool dep = kind == "dep";
+    std::string exitPt = cur.value("exitPoint", ""), entryPt = cur.value("entryPoint", "");
+    if (what == "xfl") {
+        if (alt <= 2) return "No level picked.";
+        exitAltFrom_[cs] = "xfl";
+        return ask(other ? tracker : NextControllerOf(fp), exitPt, alt);
+    }
+    if (what == "cfl") {
+        if (alt < 0) return "No level picked.";
+        auto request = [&](const std::string& to, bool exitSide) {
+            if (alt <= 2) return std::string("APP and ILS can only be set for a flight you track.");
+            if (exitSide) exitAltFrom_[cs] = "cfl";
+            std::string e = ask(to, exitSide ? exitPt : entryPt, alt);
+            if (e.empty()) pendingCfl_[cs] = PendingCfl{alt, exitSide, GetTickCount64()};
+            return e;
+        };
+        if (other) return request(tracker, dep);
+        int xfl = fp.GetExitCoordinationAltitude();
+        if (dep && alt > 2 && xfl > 0 && alt > xfl) return request(NextControllerOf(fp), true);
+        pendingCfl_.erase(cs);
+        agreedCfl_.erase(cs);
+        return fp.GetControllerAssignedData().SetClearedAltitude(alt) ? "" : "EuroScope refused the cleared level.";
+    }
+    return "Unknown request " + what + ".";
+}
+
 json StripsPlugin::BuildStrip(CFlightPlan& fp, const std::string& kind) {
     CFlightPlanData d = fp.GetFlightPlanData();
     CFlightPlanControllerAssignedData a = fp.GetControllerAssignedData();
@@ -477,7 +674,7 @@ json StripsPlugin::BuildStrip(CFlightPlan& fp, const std::string& kind) {
                          : (Str(fp.GetTrackingControllerCallsign()).empty() ? "none" : "other");
 
     char wake = d.GetAircraftWtc();
-    return {
+    json s = {
         {"callsign", cs},
         {"kind", kind},
         {"bay", BayFor(kind)},
@@ -522,6 +719,8 @@ json StripsPlugin::BuildStrip(CFlightPlan& fp, const std::string& kind) {
             return (int)std::max(1LL, (left + 999) / 1000);
         }()},
     };
+    if (kind != "over") AddApproachFields(fp, kind, s);
+    return s;
 }
 
 bool StripsPlugin::Connected() { return GetConnectionType() != CONNECTION_TYPE_NO; }
@@ -750,6 +949,11 @@ void StripsPlugin::OnFlightPlanDisconnect(CFlightPlan fp) {
     keptGround_.erase(cs);
     stands_.erase(cs);
     notes_.erase(cs);
+    coWatch_.erase(cs);
+    pendingCfl_.erase(cs);
+    exitAltFrom_.erase(cs);
+    agreedCfl_.erase(cs);
+    exitOverride_.erase(cs);
     if (history_.count(cs)) return; // stays in History
     if (released_.count(cs)) { MoveToHistory(cs); return; }
     if (lastSent_.erase(cs)) Broadcast({{"type", "remove"}, {"callsign", cs}});
@@ -797,6 +1001,11 @@ void StripsPlugin::PurgeAll() {
     lastOccupied_.clear();
     feedStrips_.clear();
     lastAsel_.clear();
+    coWatch_.clear();
+    pendingCfl_.clear();
+    exitAltFrom_.clear();
+    agreedCfl_.clear();
+    exitOverride_.clear();
     // Tablets and strip windows also drop what they keep themselves (ET, arrivals indent, order).
     Broadcast({{"type", "reset"}});
     Broadcast({{"type", "snapshot"}, {"strips", json::array()}});
@@ -1047,6 +1256,12 @@ void StripsPlugin::Handle(int client, const std::string& text) {
     } else if (type == "info") {
         if (!fp.IsValid()) { Reply(client, msg, "unknown callsign"); return; }
         SendTo(client, {{"type", "info"}, {"id", msg.value("id", "")}, {"info", InfoJson(fp)}});
+    } else if (type == "coord") {
+        // Approach strips: entry / exit point, cleared level, exit level (see Coordinate).
+        if (!fp.IsValid()) { Reply(client, msg, "unknown callsign"); return; }
+        Reply(client, msg, Coordinate(fp, msg));
+        lastSent_.erase(cs);
+        UpdateOne(FlightPlanSelect(cs.c_str()));
     } else if (type == "reorder") {
         std::string bay = msg.value("bay", "");
         std::vector<std::string> order;
