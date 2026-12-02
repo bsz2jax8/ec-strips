@@ -498,19 +498,39 @@ std::string StripsPlugin::NextControllerOf(CFlightPlan& fp) {
 }
 
 // "req" while a request of mine waits; "acc" / "ref" for 20 s after it was answered; else "".
-std::string StripsPlugin::CoShow(const std::string& cs, const std::string& key, int st) {
+// A request of mine, sent from the strips: remembered so the answer can be shown even when EuroScope
+// does not keep the ACCEPTED / REFUSED state (it can go straight back to NONE).
+void StripsPlugin::CoAsked(const std::string& cs, const std::string& key, const std::string& want) {
+    CoWatch& w = coWatch_[cs][key];
+    w.askedByMe = true;
+    w.want = want;
+    w.askedAt = GetTickCount64();
+    w.answeredAt = 0;
+    w.shown.clear();
+}
+
+// Pink while my request waits; then yellow (accepted) or red-orange (refused) for 20 s, whatever
+// EuroScope's state does afterwards. cur = EuroScope's present value (point or level) for the key.
+std::string StripsPlugin::CoShow(const std::string& cs, const std::string& key, int st, const std::string& cur) {
     CoWatch& w = coWatch_[cs][key];
     ULONGLONG now = GetTickCount64();
-    bool answered = st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED ||
-                    st == COORDINATION_STATE_REFUSED;
-    if (st != w.state) {
-        if (st == COORDINATION_STATE_REQUESTED_BY_ME) { w.askedByMe = true; w.answeredAt = 0; }
-        else if (answered) { w.answeredAt = w.askedByMe ? now : 0; w.askedByMe = false; }
-        else { w.askedByMe = false; w.answeredAt = 0; }
+    if (st == COORDINATION_STATE_REQUESTED_BY_ME) {
+        if (!w.askedByMe) { w.askedByMe = true; w.want.clear(); w.askedAt = now; } // asked from the tag
         w.state = st;
+        return "req";
     }
-    if (st == COORDINATION_STATE_REQUESTED_BY_ME) return "req";
-    if (answered && w.answeredAt && now - w.answeredAt < 20000) return st == COORDINATION_STATE_REFUSED ? "ref" : "acc";
+    if (w.askedByMe) {
+        // Give EuroScope a few seconds to show the request before reading a NONE as the answer.
+        bool seen = w.state == COORDINATION_STATE_REQUESTED_BY_ME;
+        if (st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED) w.shown = "acc";
+        else if (st == COORDINATION_STATE_REFUSED) w.shown = "ref";
+        else if (seen || now - w.askedAt > 5000) w.shown = !w.want.empty() && w.want == cur ? "acc" : "ref";
+        if (!w.shown.empty()) { w.askedByMe = false; w.answeredAt = now; }
+        else if (now - w.askedAt > 10 * 60 * 1000) w.askedByMe = false;
+    }
+    w.state = st;
+    if (w.askedByMe) return "req";
+    if (!w.shown.empty() && now - w.answeredAt < 20000) return w.shown;
     return "";
 }
 
@@ -563,26 +583,30 @@ void StripsPlugin::AddApproachFields(CFlightPlan& fp, const std::string& kind, j
     s["xfl"] = fp.GetExitCoordinationAltitude();
     s["nextController"] = NextControllerOf(fp);
 
-    s["coEntry"] = CoShow(cs, "entryPt", fp.GetEntryCoordinationPointState());
-    s["coExit"] = CoShow(cs, "exitPt", fp.GetExitCoordinationNameState());
-    std::string exitAlt = CoShow(cs, "exitAlt", fp.GetExitCoordinationAltitudeState());
-    std::string entryAlt = CoShow(cs, "entryAlt", fp.GetEntryCoordinationAltitudeState());
+    s["coEntry"] = CoShow(cs, "entryPt", fp.GetEntryCoordinationPointState(), Upper(Trim(Str(fp.GetEntryCoordinationPointName()))));
+    s["coExit"] = CoShow(cs, "exitPt", fp.GetExitCoordinationNameState(), Upper(Trim(Str(fp.GetExitCoordinationPointName()))));
+    std::string exitAlt = CoShow(cs, "exitAlt", fp.GetExitCoordinationAltitudeState(), std::to_string(fp.GetExitCoordinationAltitude()));
+    std::string entryAlt = CoShow(cs, "entryAlt", fp.GetEntryCoordinationAltitudeState(), std::to_string(fp.GetEntryCoordinationAltitude()));
     auto from = exitAltFrom_.find(cs);
     bool exitForCfl = from != exitAltFrom_.end() && from->second == "cfl";
+    auto efrom = entryAltFrom_.find(cs);
+    bool entryForEfl = efrom != entryAltFrom_.end() && efrom->second == "efl";
+    s["efl"] = fp.GetEntryCoordinationAltitude();
     s["coXfl"] = exitForCfl ? "" : exitAlt;
-    s["coCfl"] = exitForCfl ? exitAlt : (kind == "arr" ? entryAlt : "");
+    s["coEfl"] = entryForEfl ? entryAlt : "";
+    s["coCfl"] = exitForCfl ? exitAlt : (kind == "arr" && !entryForEfl ? entryAlt : "");
 
     // A cleared level asked from another controller: set it once they accept.
     if (auto pc = pendingCfl_.find(cs); pc != pendingCfl_.end()) {
-        int st = pc->second.exitSide ? fp.GetExitCoordinationAltitudeState() : fp.GetEntryCoordinationAltitudeState();
         int alt = pc->second.alt;
-        if (st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED) {
+        const std::string& res = pc->second.exitSide ? exitAlt : entryAlt;
+        if (res == "acc") {
             pendingCfl_.erase(pc);
             if (fp.GetTrackingControllerIsMe()) fp.GetControllerAssignedData().SetClearedAltitude(alt);
             else agreedCfl_[cs] = {alt, fp.GetControllerAssignedData().GetClearedAltitude()};
-        } else if (st == COORDINATION_STATE_REFUSED || GetTickCount64() - pc->second.at > 10 * 60 * 1000) {
+        } else if (res == "ref" || res.empty() || GetTickCount64() - pc->second.at > 10 * 60 * 1000) {
             pendingCfl_.erase(pc);
-        } else if (st == COORDINATION_STATE_REQUESTED_BY_ME) {
+        } else {
             s["cflRequested"] = alt;
         }
     }
@@ -620,9 +644,14 @@ std::string StripsPlugin::Coordinate(CFlightPlan& fp, const json& msg) {
         if (pt.empty()) return "No coordination point is known for " + cs + ", so nothing was requested.";
         return fp.InitiateCoordination(to.c_str(), pt.c_str(), a) ? "" : "EuroScope refused the request to " + to + ".";
     };
+    // Remembers the request for the colours (pink, then yellow or red-orange) when it was sent.
+    auto asked = [&](const std::string& key, const std::string& want, std::string e) {
+        if (e.empty()) CoAsked(cs, key, want);
+        return e;
+    };
     if (what == "entry") {
         if (point.empty()) return "No point picked.";
-        if (other) return ask(tracker, point, 0);
+        if (other) return asked("entryPt", point, ask(tracker, point, 0));
         return fp.GetControllerAssignedData().SetDirectToPointName(point.c_str()) ? "" : "EuroScope refused the direct to " + point + ".";
     }
     if (what == "exit") {
@@ -631,21 +660,28 @@ std::string StripsPlugin::Coordinate(CFlightPlan& fp, const json& msg) {
         for (auto& p : RoutePoints(fp)) if (p.name == point) inSector = p.inSector;
         if (me && inSector) { exitOverride_[cs] = point; return ""; }
         exitOverride_.erase(cs);
-        return ask(other ? tracker : NextControllerOf(fp), point, 0);
+        return asked("exitPt", point, ask(other ? tracker : NextControllerOf(fp), point, 0));
     }
     bool dep = kind == "dep";
     std::string exitPt = cur.value("exitPoint", ""), entryPt = cur.value("entryPoint", "");
     if (what == "xfl") {
         if (alt <= 2) return "No level picked.";
         exitAltFrom_[cs] = "xfl";
-        return ask(other ? tracker : NextControllerOf(fp), exitPt, alt);
+        return asked("exitAlt", std::to_string(alt), ask(other ? tracker : NextControllerOf(fp), exitPt, alt));
+    }
+    if (what == "efl") { // arrivals' entry level: agreed with the controller who tracks the flight
+        if (alt <= 2) return "No level picked.";
+        if (!other) return "You track " + cs + ", so there is nobody to agree its entry level with.";
+        entryAltFrom_[cs] = "efl";
+        return asked("entryAlt", std::to_string(alt), ask(tracker, entryPt, alt));
     }
     if (what == "cfl") {
         if (alt < 0) return "No level picked.";
         auto request = [&](const std::string& to, bool exitSide) {
             if (alt <= 2) return std::string("APP and ILS can only be set for a flight you track.");
             if (exitSide) exitAltFrom_[cs] = "cfl";
-            std::string e = ask(to, exitSide ? exitPt : entryPt, alt);
+            else entryAltFrom_[cs] = "cfl";
+            std::string e = asked(exitSide ? "exitAlt" : "entryAlt", std::to_string(alt), ask(to, exitSide ? exitPt : entryPt, alt));
             if (e.empty()) pendingCfl_[cs] = PendingCfl{alt, exitSide, GetTickCount64()};
             return e;
         };
@@ -954,6 +990,7 @@ void StripsPlugin::OnFlightPlanDisconnect(CFlightPlan fp) {
     coWatch_.erase(cs);
     pendingCfl_.erase(cs);
     exitAltFrom_.erase(cs);
+    entryAltFrom_.erase(cs);
     agreedCfl_.erase(cs);
     exitOverride_.erase(cs);
     if (history_.count(cs)) return; // stays in History
@@ -1006,6 +1043,7 @@ void StripsPlugin::PurgeAll() {
     coWatch_.clear();
     pendingCfl_.clear();
     exitAltFrom_.clear();
+    entryAltFrom_.clear();
     agreedCfl_.clear();
     exitOverride_.clear();
     // Tablets and strip windows also drop what they keep themselves (ET, arrivals indent, order).

@@ -154,7 +154,7 @@ private:
     void PopupCfl(const std::string& cs, RECT a);
     // Approach set
     void PopupPoints(const std::string& cs, bool exit, RECT a); // entry point (arrivals) / exit point (departures)
-    void PopupXfl(const std::string& cs, RECT a);
+    void PopupXfl(const std::string& cs, RECT a, bool entry = false); // entry: arrivals' entry level
     int MinWidth(const Win& w) const; // narrowest a window may get in the current strip set
     void FitToSet();                  // widens bays that are too narrow for the current strip set
     bool Tracked(const std::string& cs, const wchar_t* what); // false (and says so) when nobody tracks it
