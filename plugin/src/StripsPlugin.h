@@ -259,11 +259,15 @@ private:
     // "accepted" (yellow) or "refused" (red-orange) after a request of mine was answered.
     struct CoWatch {
         int state = 0;
-        bool askedByMe = false; // the last request seen was mine
+        bool askedByMe = false; // a request of mine is waiting for its answer
+        std::string want;       // what I asked for (point name or level), to tell accepted from refused
+        ULONGLONG askedAt = 0;  // when I sent it
         ULONGLONG answeredAt = 0;
+        std::string shown;      // "acc" / "ref" for 20 s after the answer
     };
     std::map<std::string, std::map<std::string, CoWatch>> coWatch_; // callsign -> entryPt / entryAlt / exitPt / exitAlt
-    std::string CoShow(const std::string& cs, const std::string& key, int state);
+    std::string CoShow(const std::string& cs, const std::string& key, int state, const std::string& now);
+    void CoAsked(const std::string& cs, const std::string& key, const std::string& want);
     struct PendingCfl {
         int alt = 0;
         bool exitSide = false; // asked as exit level (departures) or as entry level (arrivals)
