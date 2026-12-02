@@ -579,7 +579,7 @@ void StripsPlugin::AddApproachFields(CFlightPlan& fp, const std::string& kind, j
         if (st == COORDINATION_STATE_ACCEPTED || st == COORDINATION_STATE_MANUAL_ACCEPTED) {
             pendingCfl_.erase(pc);
             if (fp.GetTrackingControllerIsMe()) fp.GetControllerAssignedData().SetClearedAltitude(alt);
-            else agreedCfl_[cs] = {alt, fp.GetClearedAltitude()};
+            else agreedCfl_[cs] = {alt, fp.GetControllerAssignedData().GetClearedAltitude()};
         } else if (st == COORDINATION_STATE_REFUSED || GetTickCount64() - pc->second.at > 10 * 60 * 1000) {
             pendingCfl_.erase(pc);
         } else if (st == COORDINATION_STATE_REQUESTED_BY_ME) {
@@ -589,7 +589,7 @@ void StripsPlugin::AddApproachFields(CFlightPlan& fp, const std::string& kind, j
     // A level agreed while someone else tracks the flight: shown until EuroScope's own cleared
     // level changes, and set in EuroScope once I track it.
     if (auto ag = agreedCfl_.find(cs); ag != agreedCfl_.end()) {
-        if (fp.GetClearedAltitude() != ag->second.second) agreedCfl_.erase(ag);
+        if (fp.GetControllerAssignedData().GetClearedAltitude() != ag->second.second) agreedCfl_.erase(ag);
         else if (fp.GetTrackingControllerIsMe()) { fp.GetControllerAssignedData().SetClearedAltitude(ag->second.first); agreedCfl_.erase(ag); }
         else s["cfl"] = ag->second.first;
     }
@@ -689,7 +689,9 @@ json StripsPlugin::BuildStrip(CFlightPlan& fp, const std::string& kind) {
         {"squawk", squawkNow},
         {"assignedSquawk", Str(a.GetSquawk())},
         {"rfl", fp.GetFinalAltitude()},
-        {"cfl", fp.GetClearedAltitude()},
+        // CFL = EuroScope's temporary altitude (controller assigned data), as in the tag; 0 = none.
+        // CFlightPlan::GetClearedAltitude() falls back to the final altitude when there is none.
+        {"cfl", fp.GetControllerAssignedData().GetClearedAltitude()},
         {"route", Str(d.GetRoute())},
         {"eobt", Str(d.GetEstimatedDepartureTime())},
         {"scratch", [&] {
